@@ -15,6 +15,7 @@ use Kreait\Firebase\Messaging\MessageTarget;
 use Kreait\Firebase\Messaging\MulticastSendReport;
 use Kreait\Firebase\Messaging\SendReport;
 use Mockery;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 /**
@@ -200,8 +201,9 @@ class PushNotificationTest extends TestCase
         $this->assertSame(1, $user->notifications()->count());
     }
 
-    private function canal(Messaging $messaging): FcmChannel
+    private function canal(MockInterface $messaging): FcmChannel
     {
+        $this->assertInstanceOf(Messaging::class, $messaging);
         $this->app->instance(Messaging::class, $messaging);
 
         return $this->app->make(FcmChannel::class);

@@ -51,11 +51,11 @@ class ShalomRecordarRecord extends Model
     /**
      * Texto legible del valor; null si la clave no se puede descifrar.
      *
-     * @return Attribute<string|null, mixed>
+     * @return Attribute<string|null, never>
      */
     protected function value(): Attribute
     {
-        return Attribute::get(fn (?string $stored): ?string => $this->isClave() ? ClaveCipher::decrypt((string) $stored) : $stored);
+        return new Attribute(get: fn (?string $stored): ?string => $this->isClave() ? ClaveCipher::decrypt((string) $stored) : $stored);
     }
 
     public function isClave(): bool

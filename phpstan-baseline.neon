@@ -690,11 +690,6 @@ parameters:
 			count: 3
 			path: tests/Feature/PushNotificationTest.php
 
-		-
-			message: '#^Parameter \#1 \$messaging of class App\\Notifications\\Channels\\FcmChannel constructor expects Kreait\\Firebase\\Contract\\Messaging, Mockery\\MockInterface given\.$#'
-			identifier: argument.type
-			count: 5
-			path: tests/Feature/PushNotificationTest.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
