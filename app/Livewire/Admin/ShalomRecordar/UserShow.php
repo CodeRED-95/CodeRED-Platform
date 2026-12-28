@@ -33,8 +33,16 @@ class UserShow extends Component
         $this->user = $user;
     }
 
-    public function render(): View
+    public function updatedSearch(): void
     {
+        $this->hideClave();
+        $this->resetPage();
+    }
+
+    public function render(ShalomRecordarSyncService $service): View
+    {
+        $withNeighbours = $service->isDocumentSearch($this->search);
+
         $installations = ShalomRecordarInstallation::query()
             ->where('user_id', $this->user->id)
             ->withCount('records')
@@ -43,11 +51,16 @@ class UserShow extends Component
 
         $records = ShalomRecordarRecord::query()
             ->where('user_id', $this->user->id)
-            ->when($this->search !== '', fn ($query) => $query->matching($this->search))
+            ->when($this->search !== '', fn ($query) => $query->matching(trim($this->search)))
             ->latest('recorded_at')
-            ->paginate(15);
+            ->latest('id')
+            ->paginate($withNeighbours ? 5 : 15);
 
-        return view('livewire.admin.shalom-recordar.user-show', compact('installations', 'records'))
+        $groups = $withNeighbours ? $service->withNeighbours($records->items()) : null;
+        // El borrado afecta a todo lo del usuario, no a lo que muestre la búsqueda.
+        $totalRecords = (int) $installations->sum('records_count');
+
+        return view('livewire.admin.shalom-recordar.user-show', compact('installations', 'records', 'groups', 'totalRecords'))
             ->layout('layouts.app', ['pageTitle' => 'Shalom Recordar · '.$this->user->name]);
     }
 

@@ -38,8 +38,10 @@ La sincronización utiliza `auth:sanctum` con tokens individuales por instalaci�
 
 - `/admin/shalom-recordar`
 - `/admin/shalom-recordar/registros` (menú Agencias → Claves de paquetes): todo lo sincronizado, con búsqueda por orden o documento, tipo y fecha
-- `/admin/shalom-recordar/users/{user}`
-- `/admin/shalom-recordar/installations/{installation}`
+- `/admin/shalom-recordar/users/{user}`: instalaciones y registros del usuario
+- `/admin/shalom-recordar/installations/{installation}`: lotes en páginas de 10 días con registros como máximo, detalle de un lote o búsqueda en toda la instalación
+
+En las vistas de usuario y de instalación, al buscar un DNI u OS los resultados se separan por fecha y cada uno sale con los 2 registros anteriores y los 2 posteriores de su misma instalación.
 
 ## Administración
 

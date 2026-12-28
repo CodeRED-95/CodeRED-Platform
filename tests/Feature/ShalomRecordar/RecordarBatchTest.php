@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\ShalomRecordar;
 
 use App\Livewire\Admin\ShalomRecordar\InstallationShow;
+use App\Livewire\Admin\ShalomRecordar\UserShow;
 use App\Models\Role;
 use App\Models\User;
 use App\Modules\ShalomRecordar\Models\ShalomRecordarInstallation;
@@ -163,6 +164,144 @@ class RecordarBatchTest extends TestCase
             ->set('search', 'BUSCA')
             ->assertSee('BUSCA-ESTO')
             ->assertDontSee('OTRO-VALOR');
+    }
+
+    public function test_batches_are_paginated_by_days_and_the_page_survives_opening_one(): void
+    {
+        $admin = $this->admin();
+        $inst = $this->installationFor($admin);
+        foreach (range(1, 11) as $day) {
+            $this->record($inst, 'DNI', '1000000'.$day, 'batch-'.$day, sprintf('2026-08-%02d 09:00:00', $day));
+        }
+        // Un segundo lote el mismo día no ocupa otro día de la página.
+        $this->record($inst, 'DNI', '20000000', 'batch-11b', '2026-08-11 19:30:00');
+
+        Livewire::actingAs($admin)
+            ->test(InstallationShow::class, ['installation' => $inst])
+            ->assertViewHas('batchDays', fn ($days) => $days->count() === 10 && $days->total() === 11)
+            ->assertViewHas('batches', fn ($batches) => $batches->count() === 11)
+            ->assertSee('Del 02/08/2026 al 11/08/2026')
+            ->call('gotoPage', 2, 'lotes')
+            ->assertViewHas('batches', fn ($batches) => $batches->pluck('batch_id')->all() === ['batch-1'])
+            ->call('viewBatch', base64_encode('batch-1'))
+            ->assertViewHas('batches', null)
+            ->call('closeBatch')
+            ->assertViewHas('batchDays', fn ($days) => $days->currentPage() === 2)
+            // Al vaciar la última página se vuelve a la anterior.
+            ->call('deleteSyncBatch', base64_encode('batch-1'))
+            ->assertViewHas('batchDays', fn ($days) => $days->currentPage() === 1 && $days->count() === 10);
+    }
+
+    public function test_user_search_shows_neighbours_of_the_same_installation_separated_by_date(): void
+    {
+        $admin = $this->admin();
+        $inst = $this->installationFor($admin);
+        $other = $this->installationFor($admin);
+        foreach (['2026-08-10', '2026-08-11'] as $day) {
+            foreach (['40000001', '40000002', '45555555', '40000003', '40000004', '40000005'] as $i => $value) {
+                $this->record($inst, 'DNI', $value, 'batch-'.$day, $day.' 09:00:0'.$i);
+                $this->record($other, 'DNI', '9000000'.$i, 'batch-'.$day, $day.' 09:00:0'.$i);
+            }
+        }
+
+        Livewire::actingAs($admin)
+            ->test(UserShow::class, ['user' => $admin])
+            ->call('gotoPage', 2)
+            ->set('search', '45555555')
+            ->assertViewHas('groups', fn ($groups) => array_column($groups, 'day') === ['2026-08-11', '2026-08-10']
+                && $groups[0]['records']->pluck('value')->values()->all() === ['40000004', '40000003', '45555555', '40000002', '40000001'])
+            ->assertSeeInOrder(['Martes 11 de agosto de 2026', 'Lunes 10 de agosto de 2026'])
+            // El aviso de borrado cuenta todo lo del usuario, no lo filtrado.
+            ->assertSee('24 registros serán eliminados');
+    }
+
+    public function test_close_results_of_different_days_are_not_merged(): void
+    {
+        $admin = $this->admin();
+        $inst = $this->installationFor($admin);
+        $this->record($inst, 'DNI', '45555555', 'batch-A', '2026-08-10 17:00:00');
+        $this->record($inst, 'DNI', '45555555', 'batch-B', '2026-08-11 08:00:00');
+
+        Livewire::actingAs($admin)
+            ->test(InstallationShow::class, ['installation' => $inst])
+            ->set('search', '45555555')
+            ->assertViewHas('groups', fn ($groups) => array_column($groups, 'day') === ['2026-08-11', '2026-08-10']);
+    }
+
+    public function test_document_search_shows_two_records_before_and_after_each_result(): void
+    {
+        $admin = $this->admin();
+        $inst = $this->installationFor($admin);
+        $other = $this->installationFor($admin);
+        // Todos en el mismo segundo: el orden lo decide el id.
+        foreach (range(1, 9) as $n) {
+            $this->record($inst, 'DNI', '4000000'.$n, $n < 5 ? 'batch-A' : 'batch-B', '2026-08-10 09:00:00');
+            $this->record($other, 'DNI', '9000000'.$n, 'batch-A', '2026-08-10 09:00:00');
+        }
+        $values = fn (array $groups): array => array_map(fn (array $group) => $group['records']->pluck('value')->values()->all(), $groups);
+
+        Livewire::actingAs($admin)
+            ->test(InstallationShow::class, ['installation' => $inst])
+            // Sin abrir un lote se busca en toda la instalación.
+            ->set('search', '40000005')
+            ->assertViewHas('groups', fn ($groups) => $values($groups) === [['40000007', '40000006', '40000005', '40000004', '40000003']])
+            // En el extremo solo hay vecinos por un lado.
+            ->set('search', '40000009')
+            ->assertViewHas('groups', fn ($groups) => $values($groups) === [['40000009', '40000008', '40000007']])
+            // Dentro de un lote, los vecinos son de ese lote.
+            ->call('viewBatch', base64_encode('batch-B'))
+            ->set('search', '40000005')
+            ->assertViewHas('groups', fn ($groups) => $values($groups) === [['40000007', '40000006', '40000005']])
+            ->set('search', '99999999')
+            ->assertSee('Sin registros');
+    }
+
+    public function test_close_results_share_one_group_without_repeating_rows(): void
+    {
+        $admin = $this->admin();
+        $inst = $this->installationFor($admin);
+        foreach (['40000001', '40000002', '45555555', '40000003', '45555555', '40000004', '40000005', '40000006', '40000007', '40000008', '45555555'] as $i => $value) {
+            $this->record($inst, 'DNI', $value, 'batch-A', sprintf('2026-08-10 09:00:%02d', $i));
+        }
+
+        Livewire::actingAs($admin)
+            ->test(InstallationShow::class, ['installation' => $inst])
+            ->set('search', '45555555')
+            ->assertViewHas('groups', fn ($groups) => count($groups) === 2
+                && $groups[0]['records']->pluck('value')->values()->all() === ['45555555', '40000008', '40000007']
+                && count($groups[1]['matches']) === 2
+                && $groups[1]['records']->pluck('value')->values()->all() === ['40000005', '40000004', '45555555', '40000003', '45555555', '40000002', '40000001']);
+    }
+
+    public function test_searching_goes_back_to_the_first_page(): void
+    {
+        $admin = $this->admin();
+        $inst = $this->installationFor($admin);
+        foreach (range(10, 40) as $n) {
+            $this->record($inst, 'DNI', '400000'.$n, 'batch-A');
+        }
+
+        Livewire::actingAs($admin)
+            ->test(InstallationShow::class, ['installation' => $inst])
+            ->call('viewBatch', base64_encode('batch-A'))
+            ->call('gotoPage', 2)
+            ->set('search', '40000012')
+            ->assertViewHas('records', fn ($records) => $records->currentPage() === 1 && $records->count() === 1);
+    }
+
+    public function test_date_filter_uses_the_lima_day(): void
+    {
+        $admin = $this->admin();
+        $inst = $this->installationFor($admin);
+        // 20:00 en Lima ya es el día siguiente en UTC.
+        $this->record($inst, 'DNI', '40000001', 'batch-noche', '2026-08-10T20:00:00-05:00');
+
+        Livewire::actingAs($admin)
+            ->test(InstallationShow::class, ['installation' => $inst])
+            ->set('date', '2026-08-10')
+            ->assertViewHas('batches', fn ($batches) => $batches->count() === 1)
+            ->set('date', '2026-08-11')
+            ->assertViewHas('batches', fn ($batches) => $batches->count() === 0);
     }
 
     public function test_date_filter_limits_batches_and_can_be_cleared(): void

@@ -8,7 +8,6 @@ use App\Livewire\Admin\ShalomRecordar\Concerns\RevealsClaves;
 use App\Modules\ShalomRecordar\Models\ShalomRecordarRecord;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -64,8 +63,6 @@ class Records extends Component
 
     public function render(): View
     {
-        $day = $this->day();
-
         $records = ShalomRecordarRecord::query()
             ->with(['user:id,name', 'installation:id,device_name'])
             ->when(! auth()->user()->hasPermission('shalom-recordar.view'), fn (Builder $query) => $query->where('user_id', auth()->id()))
@@ -73,9 +70,7 @@ class Records extends Component
             ->when($this->type === 'claves', fn (Builder $query) => $query->claves())
             ->when(! in_array($this->type, ['paquetes', 'claves', 'todos'], true), fn (Builder $query) => $query->where('field', $this->type))
             ->when(trim($this->search) !== '', fn (Builder $query) => $query->matching(trim($this->search)))
-            ->when($day !== null, fn (Builder $query) => $query
-                ->where('recorded_at', '>=', $day->toIso8601String())
-                ->where('recorded_at', '<', $day->copy()->addDay()->toIso8601String()))
+            ->onDay($this->date)
             ->orderByDesc('recorded_at')
             ->orderByDesc('id')
             ->paginate(20);
@@ -85,12 +80,5 @@ class Records extends Component
             'types' => self::TYPES,
             'filtered' => $this->search !== '' || $this->date !== '' || $this->type !== 'paquetes',
         ])->layout('layouts.app', ['pageTitle' => 'Claves de paquetes']);
-    }
-
-    private function day(): ?Carbon
-    {
-        return Carbon::hasFormat($this->date, 'Y-m-d')
-            ? Carbon::createFromFormat('!Y-m-d', $this->date, 'America/Lima')
-            : null;
     }
 }

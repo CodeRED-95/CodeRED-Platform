@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 class ShalomRecordarRecord extends Model
 {
@@ -88,6 +89,18 @@ class ShalomRecordarRecord extends Model
                     ->where('value', 'like', '%'.$term.'%')
                     ->whereRaw('not '.ClaveCipher::FIELD_SQL));
         });
+    }
+
+    /** Registros de un día (Y-m-d) en hora de Lima, que es la que muestra el panel. Una fecha no válida no filtra. */
+    public function scopeOnDay(Builder $query, string $date): void
+    {
+        if (! Carbon::hasFormat($date, 'Y-m-d')) {
+            return;
+        }
+
+        $day = Carbon::createFromFormat('!Y-m-d', $date, 'America/Lima');
+        $query->where('recorded_at', '>=', $day->toIso8601String())
+            ->where('recorded_at', '<', $day->copy()->addDay()->toIso8601String());
     }
 
     public function user(): BelongsTo

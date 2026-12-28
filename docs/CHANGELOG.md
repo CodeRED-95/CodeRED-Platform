@@ -9,6 +9,13 @@
 - Vista **Claves de paquetes** (`/admin/shalom-recordar/registros`), con acceso propio en el menú (Agencias) y
   búsqueda por orden o documento.
 
+### Changed
+
+- Instalación de Shalom Recordar: los lotes van en páginas de 10 días como máximo, el lote abierto ocupa el
+  lugar de la lista y el buscador recorre toda la instalación.
+- Usuario e instalación de Shalom Recordar: al buscar un DNI u OS, los resultados se separan por fecha y cada
+  uno sale con los 2 registros anteriores y los 2 posteriores.
+
 ### Security
 
 - Las claves de Shalom Recordar se guardan cifradas, incluidas las ya sincronizadas. En el panel salen
@@ -21,6 +28,8 @@
 - El archivo Chosen opcional se guarda siempre en el disco del que lo lee el job.
 - Las pruebas de CSRF ya no dependen del `APP_ENV` del contenedor y la del login
   usa el texto del diseño vigente.
+- El filtro por fecha de los lotes de Shalom Recordar usa el día de Lima y no el de UTC.
+- El aviso de eliminar las sincronizaciones de un usuario muestra el total real, no el de la búsqueda activa.
 
 ## 2026-10-22
 

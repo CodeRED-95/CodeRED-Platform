@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -274,7 +275,55 @@ class ShalomRecordarSyncService
         return ShalomRecordarRecord::query()
             ->where('installation_id', $installation->id)
             ->whereRaw(self::BATCH_KEY_SQL.' = ?', [$batchKey])
-            ->orderByDesc('recorded_at');
+            ->orderByDesc('recorded_at')
+            ->orderByDesc('id');
+    }
+
+    /** Un DNI, una OS o parte de ellos: al menos 4 caracteres seguidos con algún número. */
+    public function isDocumentSearch(string $term): bool
+    {
+        return preg_match('/^(?=.*\d)[A-Z0-9-]{4,}$/i', trim($term)) === 1;
+    }
+
+    /**
+     * Agrupa cada resultado con los registros que su misma instalación guardó
+     * justo antes y después, más recientes primero. Dos resultados del mismo día
+     * que comparten vecinos van en un solo grupo, para no repetir filas.
+     *
+     * @param  iterable<ShalomRecordarRecord>  $matches  Ordenados de más reciente a más antiguo.
+     * @param  string  $batchKey  Si se indica, los vecinos se limitan a ese lote.
+     * @return list<array{day: ?string, matches: list<int>, records: Collection<int, ShalomRecordarRecord>}>
+     */
+    public function withNeighbours(iterable $matches, string $batchKey = '', int $each = 2): array
+    {
+        $groups = [];
+
+        foreach ($matches as $match) {
+            $scope = ShalomRecordarRecord::query()
+                ->where('installation_id', $match->installation_id)
+                ->when($batchKey !== '', fn (Builder $query) => $query->whereRaw(self::BATCH_KEY_SQL.' = ?', [$batchKey]))
+                ->limit($each);
+            $position = [$match->getRawOriginal('recorded_at'), $match->id];
+            $newer = $scope->clone()->whereRaw('(recorded_at, id) > (?, ?)', $position)
+                ->orderBy('recorded_at')->orderBy('id')->get()->reverse();
+            $older = $scope->clone()->whereRaw('(recorded_at, id) < (?, ?)', $position)
+                ->orderByDesc('recorded_at')->orderByDesc('id')->get();
+            $records = collect([...$newer, $match, ...$older])->keyBy('id');
+            $day = $match->recorded_at?->timezone('America/Lima')->toDateString();
+
+            foreach ($groups as $index => $group) {
+                if ($group['day'] === $day && $group['records']->intersectByKeys($records)->isNotEmpty()) {
+                    $groups[$index]['matches'][] = $match->id;
+                    $groups[$index]['records'] = $group['records']->union($records);
+
+                    continue 2;
+                }
+            }
+
+            $groups[] = ['day' => $day, 'matches' => [$match->id], 'records' => $records];
+        }
+
+        return $groups;
     }
 
     /**

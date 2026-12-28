@@ -10,6 +10,10 @@ use App\Modules\ShalomRecordar\Models\ShalomRecordarInstallation;
 use App\Modules\ShalomRecordar\Models\ShalomRecordarRecord;
 use App\Modules\ShalomRecordar\Services\ShalomRecordarSyncService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -21,11 +25,13 @@ class InstallationShow extends Component
     use RevealsClaves;
     use WithPagination;
 
-    /** Búsqueda dentro del detalle de un lote (por campo o valor). */
+    private const DAYS_PER_PAGE = 10;
+
+    /** Busca por campo o valor en el lote abierto o, si no hay, en toda la instalación. */
     #[Url]
     public string $search = '';
 
-    /** Filtro por fecha (calendario) para acotar los lotes: Y-m-d. */
+    /** Día en hora de Lima para acotar los lotes y la búsqueda general: Y-m-d. */
     #[Url]
     public string $date = '';
 
@@ -76,14 +82,27 @@ class InstallationShow extends Component
     {
         // Al cambiar el filtro se cierra el detalle abierto y se vuelve al inicio.
         $this->batch = '';
+        $this->hideClave();
         $this->resetPage();
+        $this->resetPage('lotes');
     }
 
     public function clearDate(): void
     {
         $this->date = '';
-        $this->batch = '';
+        $this->updatedDate();
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->hideClave();
         $this->resetPage();
+    }
+
+    public function clearSearch(): void
+    {
+        $this->search = '';
+        $this->updatedSearch();
     }
 
     /**
@@ -102,15 +121,14 @@ class InstallationShow extends Component
     {
         $this->authorizeAccess($this->installation);
         $this->batch = $this->decodeKey($encodedKey);
-        $this->search = '';
-        $this->resetPage();
+        $this->clearSearch();
     }
 
     public function closeBatch(): void
     {
+        // La página de lotes se conserva para volver al mismo punto de la lista.
         $this->batch = '';
-        $this->search = '';
-        $this->resetPage();
+        $this->clearSearch();
     }
 
     public function deleteSyncBatch(string $encodedKey, AuditLogger $audit): void
@@ -172,34 +190,73 @@ class InstallationShow extends Component
         $this->redirectRoute('admin.shalom-recordar.users.show', ['user' => $this->installation->user_id]);
     }
 
-    public function render(): View
+    /**
+     * Lotes agrupados por día (hora de Lima, según su último registro). Se pagina
+     * por días y no por lotes: un día puede tener varios.
+     *
+     * @return LengthAwarePaginator<(int|string), Collection<int, ShalomRecordarRecord>>
+     */
+    private function batchDays(): LengthAwarePaginator
     {
         $batchKeySql = ShalomRecordarSyncService::BATCH_KEY_SQL;
 
-        // Lotes de la instalación, opcionalmente acotados por fecha.
-        $batches = ShalomRecordarRecord::query()
+        $days = ShalomRecordarRecord::query()
             ->selectRaw($batchKeySql.' as batch_id')
             ->selectRaw('count(*) as records_count')
             ->selectRaw('min(recorded_at) as first_at')
             ->selectRaw('max(recorded_at) as last_at')
             ->where('installation_id', $this->installation->id)
-            ->when($this->date !== '', fn ($query) => $query->whereRaw('recorded_at::date = ?', [$this->date]))
+            ->onDay($this->date)
             ->groupByRaw($batchKeySql)
             ->orderByDesc('last_at')
-            ->get();
+            ->orderBy('batch_id')
+            ->get()
+            ->groupBy(fn (ShalomRecordarRecord $batch): string => Carbon::parse($batch->getAttribute('last_at'))->timezone('America/Lima')->toDateString());
 
-        // Detalle: solo si hay un lote abierto, y solo sus registros.
-        $batchRecords = null;
-        if ($this->batch !== '') {
-            $batchRecords = app(ShalomRecordarSyncService::class)
-                ->batchRecordsQuery($this->installation, $this->batch)
-                ->when($this->search !== '', fn ($query) => $query->matching($this->search))
-                ->paginate(20);
+        // Al eliminar el último lote de la última página, esta deja de existir.
+        $lastPage = max(1, (int) ceil($days->count() / self::DAYS_PER_PAGE));
+        $page = LengthAwarePaginator::resolveCurrentPage('lotes');
+        if ($page > $lastPage) {
+            $page = $lastPage;
+            $this->setPage($page, 'lotes');
+        }
+
+        return new LengthAwarePaginator($days->forPage($page, self::DAYS_PER_PAGE), $days->count(), self::DAYS_PER_PAGE, $page, ['pageName' => 'lotes']);
+    }
+
+    /**
+     * La vista muestra una sola cosa a la vez: los lotes, un lote abierto o los
+     * resultados de la búsqueda (en el lote abierto o, si no hay, en toda la instalación).
+     */
+    public function render(): View
+    {
+        $service = app(ShalomRecordarSyncService::class);
+        $term = trim($this->search);
+        $batchDays = $records = $groups = null;
+        $withNeighbours = $service->isDocumentSearch($term);
+
+        if ($this->batch === '' && $term === '') {
+            $batchDays = $this->batchDays();
+        } else {
+            $scope = $this->batch !== ''
+                ? $service->batchRecordsQuery($this->installation, $this->batch)
+                : ShalomRecordarRecord::query()->where('installation_id', $this->installation->id)->orderByDesc('recorded_at')->orderByDesc('id');
+
+            $records = $scope
+                ->when($term !== '', fn (Builder $query) => $query->matching($term))
+                ->when($this->batch === '', fn (Builder $query) => $query->onDay($this->date))
+                ->paginate($withNeighbours ? 5 : 20);
+
+            if ($withNeighbours) {
+                $groups = $service->withNeighbours($records->items(), $this->batch);
+            }
         }
 
         return view('livewire.admin.shalom-recordar.installation-show', [
-            'batches' => $batches,
-            'batchRecords' => $batchRecords,
+            'batchDays' => $batchDays,
+            'batches' => $batchDays?->getCollection()->flatten(1),
+            'records' => $records,
+            'groups' => $groups,
             'canManage' => $this->canManage(),
         ])->layout('layouts.app', ['pageTitle' => 'Instalación Shalom Recordar']);
     }
