@@ -9,6 +9,16 @@
 - Metadatos seguros del dispositivo/navegador si la extensión los envía.
 - Registros sincronizados con `field`, `value`, `timestamp` y `record_id` opcional.
 
+## Cifrado de claves
+
+Los registros cuyo campo es `Clave` o empieza por `Clave ` guardan el valor cifrado con `APP_KEY`
+(`Support/ClaveCipher`). DNI, OS y el resto siguen sin cifrar porque se buscan por valor. Si se pierde
+`APP_KEY`, las claves no se pueden recuperar: el `.env` debe estar en las copias de seguridad.
+
+En el panel salen ocultas. Pueden mostrarlas el dueño del registro (`shalom-recordar.view-own`) y quien
+tenga `shalom-recordar.manage`; cada vez queda en la auditoría como `shalom_recordar_clave_revealed`.
+La exportación a Excel de un lote, con esos mismos permisos, incluye las claves legibles.
+
 ## Autenticación
 
 La sincronización utiliza `auth:sanctum` con tokens individuales por instalación. El flujo actual es:
@@ -27,6 +37,7 @@ La sincronización utiliza `auth:sanctum` con tokens individuales por instalaci�
 ## Panel
 
 - `/admin/shalom-recordar`
+- `/admin/shalom-recordar/registros`: todo lo sincronizado, con búsqueda por orden o documento, tipo y fecha
 - `/admin/shalom-recordar/users/{user}`
 - `/admin/shalom-recordar/installations/{installation}`
 

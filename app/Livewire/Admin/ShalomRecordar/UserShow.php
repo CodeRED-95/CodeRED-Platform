@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Admin\ShalomRecordar;
 
 use App\Core\Audit\AuditLogger;
+use App\Livewire\Admin\ShalomRecordar\Concerns\RevealsClaves;
 use App\Models\User;
 use App\Modules\ShalomRecordar\Models\ShalomRecordarInstallation;
 use App\Modules\ShalomRecordar\Models\ShalomRecordarRecord;
@@ -18,6 +19,7 @@ use Livewire\WithPagination;
 
 class UserShow extends Component
 {
+    use RevealsClaves;
     use WithPagination;
 
     #[Url]
@@ -41,10 +43,7 @@ class UserShow extends Component
 
         $records = ShalomRecordarRecord::query()
             ->where('user_id', $this->user->id)
-            ->when($this->search !== '', fn ($query) => $query->where(function ($sub): void {
-                $sub->where('field', 'like', '%'.$this->search.'%')
-                    ->orWhere('value', 'like', '%'.$this->search.'%');
-            }))
+            ->when($this->search !== '', fn ($query) => $query->matching($this->search))
             ->latest('recorded_at')
             ->paginate(15);
 

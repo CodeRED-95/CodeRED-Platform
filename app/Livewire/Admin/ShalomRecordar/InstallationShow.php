@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Admin\ShalomRecordar;
 
 use App\Core\Audit\AuditLogger;
+use App\Livewire\Admin\ShalomRecordar\Concerns\RevealsClaves;
 use App\Modules\ShalomRecordar\Models\ShalomRecordarInstallation;
 use App\Modules\ShalomRecordar\Models\ShalomRecordarRecord;
 use App\Modules\ShalomRecordar\Services\ShalomRecordarSyncService;
@@ -17,6 +18,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InstallationShow extends Component
 {
+    use RevealsClaves;
     use WithPagination;
 
     /** Búsqueda dentro del detalle de un lote (por campo o valor). */
@@ -191,10 +193,7 @@ class InstallationShow extends Component
         if ($this->batch !== '') {
             $batchRecords = app(ShalomRecordarSyncService::class)
                 ->batchRecordsQuery($this->installation, $this->batch)
-                ->when($this->search !== '', fn ($query) => $query->where(function ($sub): void {
-                    $sub->where('field', 'like', '%'.$this->search.'%')
-                        ->orWhere('value', 'like', '%'.$this->search.'%');
-                }))
+                ->when($this->search !== '', fn ($query) => $query->matching($this->search))
                 ->paginate(20);
         }
 

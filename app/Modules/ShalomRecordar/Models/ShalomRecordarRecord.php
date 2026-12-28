@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\ShalomRecordar\Models;
 
 use App\Models\User;
+use App\Modules\ShalomRecordar\Support\ClaveCipher;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -32,6 +35,56 @@ class ShalomRecordarRecord extends Model
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        // Se cifra al guardar y no en un mutador: el resultado no depende del
+        // orden en que se asignen `field` y `value`.
+        static::saving(function (self $record): void {
+            if ($record->isClave() && $record->isDirty('value')) {
+                $record->attributes['value'] = ClaveCipher::encrypt((string) $record->attributes['value']);
+                $record->payload = is_array($record->payload) ? array_diff_key($record->payload, ['value' => true]) : null;
+            }
+        });
+    }
+
+    /** Texto legible del valor; null si la clave no se puede descifrar. */
+    protected function value(): Attribute
+    {
+        return Attribute::get(fn (?string $stored): ?string => $this->isClave() ? ClaveCipher::decrypt((string) $stored) : $stored);
+    }
+
+    public function isClave(): bool
+    {
+        return ClaveCipher::isClaveField((string) ($this->attributes['field'] ?? ''));
+    }
+
+    /** Número de orden de `Clave OS 110000001 Dest. 12345678`. */
+    public function orderNumber(): ?string
+    {
+        return preg_match('/^Clave OS (\d{8,9})\b/', (string) $this->field, $match) === 1 ? $match[1] : null;
+    }
+
+    public function recipientDocument(): ?string
+    {
+        return preg_match('/^Clave .*?Dest\. ([A-Z0-9]+)$/i', (string) $this->field, $match) === 1 ? $match[1] : null;
+    }
+
+    public function scopeClaves(Builder $query): void
+    {
+        $query->whereRaw(ClaveCipher::FIELD_SQL);
+    }
+
+    /** Busca en campo y valor. El valor cifrado se excluye: solo daría coincidencias falsas. */
+    public function scopeMatching(Builder $query, string $term): void
+    {
+        $query->where(function (Builder $sub) use ($term): void {
+            $sub->where('field', 'like', '%'.$term.'%')
+                ->orWhere(fn (Builder $value) => $value
+                    ->where('value', 'like', '%'.$term.'%')
+                    ->whereRaw('not '.ClaveCipher::FIELD_SQL));
+        });
+    }
 
     public function user(): BelongsTo
     {

@@ -37,6 +37,7 @@ use App\Livewire\Admin\Settings\N8n as N8nSettings;
 use App\Livewire\Admin\Settings\Ubigeos as UbigeoSettings;
 use App\Livewire\Admin\ShalomRecordar\Index as ShalomRecordarIndex;
 use App\Livewire\Admin\ShalomRecordar\InstallationShow as ShalomRecordarInstallationShow;
+use App\Livewire\Admin\ShalomRecordar\Records as ShalomRecordarRecords;
 use App\Livewire\Admin\ShalomRecordar\UserShow as ShalomRecordarUserShow;
 use App\Livewire\Admin\Users\Form as UsersForm;
 use App\Livewire\Admin\Users\Index as UsersIndex;
@@ -146,6 +147,7 @@ Route::delete('/admin/ruc/backups/multipart/{upload}', [RucBackupMultipartUpload
 Route::get('/admin/ruc/{record}', RucShow::class)->middleware(['auth'])->whereNumber('record')->name('admin.ruc.show');
 Route::get('/admin/shalom/entregas', DeliveryRecordsManager::class)->middleware(['auth'])->name('admin.shalom.delivery-records');
 Route::get('/admin/shalom-recordar', ShalomRecordarIndex::class)->middleware(['auth'])->name('admin.shalom-recordar.index');
+Route::get('/admin/shalom-recordar/registros', ShalomRecordarRecords::class)->middleware(['auth'])->name('admin.shalom-recordar.records.index');
 Route::get('/admin/shalom-recordar/users/{user}', ShalomRecordarUserShow::class)->middleware(['auth'])->name('admin.shalom-recordar.users.show');
 Route::get('/admin/shalom-recordar/installations/{installation}', ShalomRecordarInstallationShow::class)->middleware(['auth'])->name('admin.shalom-recordar.installations.show');
 Route::prefix('admin/shalom/api-keys')->middleware(['auth'])->name('admin.shalom.api-keys.')->group(function (): void {

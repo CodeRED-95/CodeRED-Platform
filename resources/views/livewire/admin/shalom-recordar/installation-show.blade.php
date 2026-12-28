@@ -112,7 +112,7 @@
                             <tr>
                                 <td class="p-3">{{ $record->recorded_at?->timezone('America/Lima')->format('d/m/Y H:i') ?? '—' }}</td>
                                 <td class="p-3">{{ $record->field }}</td>
-                                <td class="p-3">{{ $record->value }}</td>
+                                <td class="p-3">@include('livewire.admin.shalom-recordar.partials.value')</td>
                             </tr>
                         @empty
                             <tr><td colspan="3" class="p-8"><x-ui.empty-state title="Sin registros" description="No hay coincidencias en este lote para la búsqueda actual." icon="⌁" /></td></tr>

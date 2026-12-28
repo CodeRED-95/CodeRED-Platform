@@ -9,6 +9,7 @@ use App\Models\ApiToken;
 use App\Models\User;
 use App\Modules\ShalomRecordar\Models\ShalomRecordarInstallation;
 use App\Modules\ShalomRecordar\Models\ShalomRecordarRecord;
+use App\Modules\ShalomRecordar\Support\ClaveCipher;
 use App\Services\ApiTokens\ApiTokenGenerator;
 use App\Support\SimpleXlsxWriter;
 use Illuminate\Database\Eloquent\Builder;
@@ -227,6 +228,10 @@ class ShalomRecordarSyncService
                     'record_id' => $externalRecordId,
                 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
+                if (ClaveCipher::isClaveField($field)) {
+                    $recordHash = ClaveCipher::protectHash($recordHash);
+                }
+
                 $recordModel = ShalomRecordarRecord::query()->updateOrCreate(
                     [
                         'installation_id' => $installation->id,
@@ -356,7 +361,7 @@ class ShalomRecordarSyncService
                     $writer->addRow([
                         $this->formatDate($record->recorded_at),
                         (string) $record->field,
-                        (string) $record->value,
+                        $record->value ?? 'No se pudo descifrar',
                     ]);
                 }
             });

@@ -1,5 +1,6 @@
 <div class="space-y-8">
     <x-ui.page-header title="Shalom Recordar · {{ $user->name }}" subtitle="Instalaciones y registros sincronizados por este usuario." />
+    <div class="flex"><x-ui.button href="{{ route('admin.shalom-recordar.records.index') }}">Ver todo lo sincronizado</x-ui.button></div>
     <div class="grid gap-4 md:grid-cols-3">
         <x-ui.stat-card label="Instalaciones" :value="$installations->count()" tone="brand" />
         <x-ui.stat-card label="Registros" :value="$records->total()" tone="info" />
@@ -51,7 +52,7 @@
                 <td class="px-5 py-4">{{ $record->recorded_at?->timezone('America/Lima')->format('d/m/Y H:i') ?? '—' }}</td>
                 <td class="px-5 py-4 font-mono text-xs">{{ $record->installation_uuid }}</td>
                 <td class="px-5 py-4">{{ $record->field }}</td>
-                <td class="px-5 py-4">{{ $record->value }}</td>
+                <td class="px-5 py-4">@include('livewire.admin.shalom-recordar.partials.value')</td>
                 <td class="px-5 py-4 font-mono text-xs">{{ $record->sync_batch_id ?? $record->sync_cursor ?? '—' }}</td>
             </tr>
         @empty

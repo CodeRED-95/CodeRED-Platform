@@ -2,6 +2,17 @@
 
 ## 2026-12-28
 
+### Added
+
+- Extensión privada `shalom-claves-extension` 0.3.0: guarda la clave de cada paquete con su orden, el
+  documento del destinatario y la hora, y la sincroniza con Platform.
+- Vista **Registros sincronizados** (`/admin/shalom-recordar/registros`) con búsqueda por orden o documento.
+
+### Security
+
+- Las claves de Shalom Recordar se guardan cifradas, incluidas las ya sincronizadas. En el panel salen
+  ocultas y mostrarlas requiere permiso y queda en la auditoría.
+
 ### Fixed
 
 - Si falta la credencial de Firebase, generar una declaración o resolver una
