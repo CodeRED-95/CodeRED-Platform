@@ -4,6 +4,7 @@ const LOGOUT_ENDPOINT = `${API_BASE}/auth/logout`;
 const SYNC_ENDPOINT = `${API_BASE}/sync`;
 const STATUS_ENDPOINT = `${API_BASE}/sync/status`;
 const PLATFORM_ACCOUNT_URL = 'https://platform.codered.lat/account/profile';
+const PLATFORM_CLAVES_URL = 'https://platform.codered.lat/admin/shalom-recordar/registros';
 
 const INSTALLATION_STORAGE_KEY = 'installationUuid';
 const SYNC_TOKEN_STORAGE_KEY = 'syncToken';
@@ -13,6 +14,7 @@ const AUTO_SYNC_DATE_STORAGE_KEY = 'lastAutomaticSyncDate';
 const AUTO_SYNC_AT_STORAGE_KEY = 'lastAutomaticSyncAt';
 const DAILY_SYNC_ALARM_NAME = 'shalom-claves-daily-sync';
 const DAILY_SYNC_HOUR = 8;
+const RETRY_MINUTES = 30;
 const PERU_TIME_ZONE = 'America/Lima';
 const EXTENSION_VERSION = chrome.runtime.getManifest().version;
 
@@ -383,7 +385,7 @@ async function logout() {
 
     await chrome.storage.local.remove(SESSION_STORAGE_KEYS);
 
-    // El historial local se conserva a propósito.
+    // Las claves pendientes se conservan a propósito.
     return { ok: true, revoked };
 }
 
@@ -489,10 +491,17 @@ async function syncNow() {
             return { ...response, message: describeFailure(response) };
         }
 
-        await ShalomClavesStore.markSynced(pending.map((record) => record.id));
+        // Solo se borra lo que el servidor confirma haber guardado, registro por registro.
+        const { created, updated } = response.json?.data ?? {};
+        if (response.json?.success !== true || created + updated !== pending.length) {
+            return { ok: false, status: response.status, reason: 'unconfirmed', message: 'CodeRED Platform no confirmó las claves. Se conservan aquí y se volverán a enviar.' };
+        }
+
+        await ShalomClavesStore.clearSynced(pending.map((record) => record.id));
         synced += pending.length;
         pending = await ShalomClavesStore.getPending(RECORDS_MAX);
     }
+    await ShalomClavesStore.clearSynced();
 
     await setStored({
         [META_STORAGE_KEY]: { ...(syncContext.meta ?? {}), lastSyncAt: new Date().toISOString(), lastSyncCount: synced },
@@ -507,8 +516,13 @@ async function ensureDailyAutomaticSyncAlarm(now = new Date()) {
     }
 
     const nextAutomaticSyncAt = getNextAutomaticSyncAt(now);
-    await chrome.alarms.create(DAILY_SYNC_ALARM_NAME, { when: nextAutomaticSyncAt.getTime() });
+    await chrome.alarms.create(DAILY_SYNC_ALARM_NAME, { when: nextAutomaticSyncAt.getTime(), periodInMinutes: 24 * 60 });
     return nextAutomaticSyncAt;
+}
+
+/** Tras un fallo temporal se reintenta antes de mañana; al sonar, la alarma diaria se vuelve a fijar. */
+async function scheduleAutomaticSyncRetry() {
+    await chrome.alarms.create(DAILY_SYNC_ALARM_NAME, { delayInMinutes: RETRY_MINUTES, periodInMinutes: 24 * 60 });
 }
 
 async function runAutomaticSyncIfNeeded({ now = new Date(), source = 'unknown' } = {}) {
@@ -551,9 +565,11 @@ globalThis.ShalomClavesSync = {
     getSessionState,
     syncNow,
     ensureDailyAutomaticSyncAlarm,
+    scheduleAutomaticSyncRetry,
     runAutomaticSyncIfNeeded,
     formatLimaDate,
     toServerRecord,
     PLATFORM_ACCOUNT_URL,
+    PLATFORM_CLAVES_URL,
     DAILY_SYNC_ALARM_NAME,
 };

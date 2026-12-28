@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Claves Shalom",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Guarda con fecha y hora las claves de paquetes de tu agencia y las sincroniza con CodeRED Platform.",
   "permissions": [
     "storage",

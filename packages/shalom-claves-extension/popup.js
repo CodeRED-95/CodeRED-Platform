@@ -99,7 +99,7 @@ async function renderHistory() {
     if (shown.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'records-empty';
-        empty.textContent = records.length ? 'Ninguna clave coincide.' : 'No hay claves todavía.';
+        empty.textContent = records.length ? 'Ninguna clave coincide.' : 'No hay claves pendientes. Las sincronizadas están en CodeRED Platform.';
         el('recordsList').replaceChildren(empty);
         return;
     }
@@ -189,6 +189,8 @@ async function refreshState({ silent = false } = {}) {
                     if (auto?.ok && auto.result?.ok && !auto.result?.skipped) {
                         await refreshState({ silent: true });
                         setStatus('Sincronización automática completada.', 'success');
+                    } else if (auto?.result && !auto.result.ok && !auto.result.skipped) {
+                        setStatus(`${auto.result.message} Las claves siguen guardadas aquí.`, 'warn');
                     }
                 } catch {
                     // Silencioso: si el worker no responde, el usuario sigue
@@ -234,7 +236,7 @@ async function doSync(button) {
         }
 
         await refreshState({ silent: true });
-        setStatus(result.synced > 0 ? `Sincronización completada: ${result.synced} clave(s).` : (result.message || 'Sin claves nuevas.'), 'success');
+        setStatus(result.synced > 0 ? `Sincronización completada: ${result.synced} clave(s) en Platform y borradas de aquí.` : (result.message || 'Sin claves nuevas.'), 'success');
     });
 }
 
@@ -298,6 +300,10 @@ el('menuSync').addEventListener('click', async () => {
     await doSync(el('btnSync'));
 });
 
+for (const id of ['btnClaves', 'menuClaves']) {
+    el(id).addEventListener('click', () => chrome.tabs.create({ url: globalThis.ShalomClavesSync.PLATFORM_CLAVES_URL }));
+}
+
 el('menuAccount').addEventListener('click', () => {
     closeMenu();
     chrome.tabs.create({ url: globalThis.ShalomClavesSync.PLATFORM_ACCOUNT_URL });
@@ -306,7 +312,7 @@ el('menuAccount').addEventListener('click', () => {
 el('menuLogout').addEventListener('click', async () => {
     closeMenu();
     await withButton(el('menuLogout'), 'Cerrando...', async () => {
-        // Cerrar sesión no borra el historial local: solo revoca credenciales.
+        // Cerrar sesión no borra las claves pendientes: solo revoca credenciales.
         const result = await globalThis.ShalomClavesSync.logout();
         showLoggedOut(result.revoked ? 'Sesión cerrada y token revocado.' : 'Sesión cerrada en este navegador.');
     });

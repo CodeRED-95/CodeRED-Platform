@@ -1,8 +1,8 @@
-// Historial local de claves. A diferencia de la cola de Shalom Recordar, NO se
-// vacía al sincronizar: solo se marca `synced`, para poder buscar la clave después.
+// Claves guardadas en este navegador. Cada una se borra cuando Platform confirma
+// que la recibió; desde entonces se busca allí. `synced` solo queda en registros
+// de versiones anteriores, que las conservaban.
 (() => {
 const HISTORY_KEY = 'claveHistory';
-const HISTORY_MAX = 5000;
 let writes = Promise.resolve();
 
 async function getHistory() {
@@ -20,22 +20,16 @@ function updateHistory(change) {
     return run;
 }
 
-/** Al superar el tope se descartan los más antiguos ya sincronizados, nunca los pendientes. */
-function trim(records) {
-    let excess = records.length - HISTORY_MAX;
-    if (excess <= 0) return records;
-    return records.filter((record) => !(record.synced && excess-- > 0));
-}
-
 function addClave(record) {
     return updateHistory((records) => (
-        records.some((item) => item.id === record.id) ? records : trim([...records, record])
+        records.some((item) => item.id === record.id) ? records : [...records, record]
     ));
 }
 
-function markSynced(ids) {
+/** Borra las claves indicadas y las que una versión anterior dejó como sincronizadas. */
+function clearSynced(ids = []) {
     const done = new Set(ids);
-    return updateHistory((records) => records.map((item) => (done.has(item.id) ? { ...item, synced: true } : item)));
+    return updateHistory((records) => records.filter((item) => !item.synced && !done.has(item.id)));
 }
 
 async function getPending(limit) {
@@ -53,5 +47,5 @@ function searchHistory(records, query, formatDate) {
             || String(formatDate(record.timestamp) ?? '').includes(text));
 }
 
-globalThis.ShalomClavesStore = { addClave, markSynced, getPending, getHistory, searchHistory, HISTORY_KEY, HISTORY_MAX };
+globalThis.ShalomClavesStore = { addClave, clearSynced, getPending, getHistory, searchHistory, HISTORY_KEY };
 })();

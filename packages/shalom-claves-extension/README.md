@@ -3,11 +3,11 @@
 Registro privado de las claves de 4 dígitos que la agencia asigna a sus paquetes en
 `https://sysnewos.shalomcontrol.com/service-order/print-preview`, para encontrarlas después por documento del destinatario, orden o fecha.
 
-## Estado (0.3.0)
+## Estado (0.4.0)
 
 Captura al enviar el formulario "¡Clave de Seguridad!" (botón **Confirmar** o Enter), que Shalom pide después
 de **Imprimir guía**. Se guarda al enviar, sin comprobar si Shalom aceptó la clave. La captura se
-comprobó con un envío real el 2026-12-28; la sincronización con el servidor aún no.
+comprobó con un envío real el 2026-12-28, igual que su llegada cifrada a Platform.
 
 El número de orden y el documento del destinatario se leen del almacén interno de Shalom (`page.js`), porque
 no aparecen en esa pantalla. Si Shalom lo cambia, la clave se guarda igual, sin esos datos.
@@ -21,10 +21,12 @@ no aparecen en esa pantalla. Si Shalom lo cambia, la clave se guarda igual, sin 
 ## Cuentas y sincronización
 
 Usa las cuentas y la API de Shalom Recordar (`/api/v1/shalom-recordar`), con su propia instalación y token:
-sincroniza a las 08:00 de Lima o al pulsar **Sincronizar**. En el panel aparece como `Clave OS <orden> Dest. <documento>`.
-El historial local se conserva después de sincronizar (hasta 5000 claves).
+sincroniza sola cada día a las 08:00 de Lima, o al pulsar **Sincronizar**. Si Chrome está cerrado a esa hora,
+lo hace al abrirlo; si falla, reintenta a los 30 minutos. En el panel aparece como `Clave OS <orden> Dest. <documento>`.
+Cada clave se borra del navegador cuando Platform confirma que la guardó; si no la confirma, se conserva.
+Desde entonces se busca en Platform, en **Agencias → Claves de paquetes**.
 
-Platform guarda las claves cifradas y las muestra solo con permiso. En el navegador quedan sin cifrar:
+Platform guarda las claves cifradas y las muestra solo con permiso. Las pendientes quedan sin cifrar en el navegador:
 quien use ese perfil de Chrome puede verlas.
 
 ## Comandos

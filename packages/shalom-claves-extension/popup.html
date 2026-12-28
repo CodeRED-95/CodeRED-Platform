@@ -140,6 +140,7 @@
                     <div class="menu-state"><span class="dot"></span><span id="menuState">Conectado</span></div>
                 </div>
                 <button id="menuSync" type="button" role="menuitem">Sincronizar ahora</button>
+                <button id="menuClaves" type="button" role="menuitem">Claves en CodeRED Platform</button>
                 <button id="menuAccount" type="button" role="menuitem">Mi cuenta en CodeRED Platform</button>
                 <button id="menuLogout" type="button" role="menuitem" class="danger-item">Cerrar sesión</button>
             </div>
@@ -171,7 +172,7 @@
             <div class="stat"><span class="muted">Última sincronización</span><span id="lastSync">—</span></div>
             <div class="stat"><span class="muted">Última sincronización automática</span><span id="lastAutomaticSync">—</span></div>
             <div class="stat"><span class="muted">Próxima sincronización</span><span id="nextAutomaticSync">—</span></div>
-            <div class="stat"><span class="muted">Claves guardadas</span><span id="recordCount">—</span></div>
+            <div class="stat"><span class="muted">Claves por sincronizar</span><span id="recordCount">—</span></div>
         </div>
 
         <div class="row">
@@ -181,11 +182,12 @@
 
         <div class="records">
             <div class="records-head">
-                <span class="muted">Historial de claves</span>
+                <span class="muted">Pendientes de sincronizar</span>
                 <span id="recordsMeta" class="muted"></span>
             </div>
             <input id="search" type="search" placeholder="Buscar por DNI, orden o fecha" aria-label="Buscar clave">
-            <div id="recordsList" class="records-list" role="list" aria-label="Claves guardadas"></div>
+            <div id="recordsList" class="records-list" role="list" aria-label="Claves pendientes de sincronizar"></div>
+            <button id="btnClaves" class="block secondary" type="button">Buscar claves en CodeRED Platform</button>
         </div>
     </div>
 

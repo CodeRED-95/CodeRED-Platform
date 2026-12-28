@@ -12,7 +12,12 @@ const manualSync = () => runExclusive(() => ShalomClavesSync.syncNow());
 function checkAutomaticSync(source) {
     return runExclusive(async () => {
         await ShalomClavesSync.ensureDailyAutomaticSyncAlarm();
-        return ShalomClavesSync.runAutomaticSyncIfNeeded({ source });
+        const result = await ShalomClavesSync.runAutomaticSyncIfNeeded({ source });
+        // Sin sesión no sirve reintentar: hay que volver a iniciarla.
+        if (!result.ok && !['no-session', 'session-revoked'].includes(result.reason)) {
+            await ShalomClavesSync.scheduleAutomaticSyncRetry();
+        }
+        return result;
     });
 }
 
