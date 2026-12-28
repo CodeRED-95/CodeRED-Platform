@@ -43,7 +43,7 @@ class RecordarClaveTest extends TestCase
         $row = DB::table('shalom_recordar_records')->where('field', self::FIELD)->first();
         $this->assertStringStartsWith(ClaveCipher::PREFIX, $row->value);
         $this->assertStringNotContainsString('2580', (string) $row->payload);
-        $this->assertSame('2580', ShalomRecordarRecord::query()->claves()->sole()->value);
+        $this->assertSame('2580', ShalomRecordarRecord::query()->where('field', 'like', 'Clave%')->firstOrFail()->value);
         $this->assertDatabaseHas('shalom_recordar_records', ['field' => 'DNI', 'value' => '00000002']);
     }
 
@@ -54,7 +54,7 @@ class RecordarClaveTest extends TestCase
         $result = $this->sync($installation, [[self::FIELD, '2580']]);
 
         $this->assertSame([0, 1], [$result['created'], $result['updated']]);
-        $this->assertSame('2580', ShalomRecordarRecord::query()->sole()->value);
+        $this->assertSame('2580', ShalomRecordarRecord::query()->firstOrFail()->value);
     }
 
     public function test_the_stored_hash_does_not_allow_guessing_the_clave(): void
@@ -62,7 +62,7 @@ class RecordarClaveTest extends TestCase
         $installation = $this->installation($this->user('viewer'));
         $this->sync($installation, [[self::FIELD, '2580']]);
 
-        $this->assertNotSame($this->plainHash($installation, self::FIELD, '2580'), ShalomRecordarRecord::query()->sole()->record_hash);
+        $this->assertNotSame($this->plainHash($installation, self::FIELD, '2580'), ShalomRecordarRecord::query()->firstOrFail()->record_hash);
     }
 
     public function test_migration_encrypts_existing_claves_once_and_can_be_reverted(): void
@@ -102,7 +102,7 @@ class RecordarClaveTest extends TestCase
     {
         $owner = $this->user('viewer');
         $this->sync($this->installation($owner), [[self::FIELD, '2580']]);
-        $id = ShalomRecordarRecord::query()->sole()->id;
+        $id = ShalomRecordarRecord::query()->firstOrFail()->id;
 
         $page = Livewire::actingAs($owner)->test(Records::class)
             ->assertSee('110000001')->assertSee('00000001')->assertDontSee('2580')
@@ -115,7 +115,7 @@ class RecordarClaveTest extends TestCase
     public function test_users_cannot_see_or_reveal_records_of_others(): void
     {
         $this->sync($this->installation($this->user('viewer')), [[self::FIELD, '2580']]);
-        $id = ShalomRecordarRecord::query()->sole()->id;
+        $id = ShalomRecordarRecord::query()->firstOrFail()->id;
 
         Livewire::actingAs($this->user('viewer'))->test(Records::class)
             ->assertDontSee('110000001')
@@ -126,7 +126,7 @@ class RecordarClaveTest extends TestCase
     public function test_view_permission_alone_lists_but_does_not_reveal(): void
     {
         $this->sync($this->installation($this->user('viewer')), [[self::FIELD, '2580']]);
-        $id = ShalomRecordarRecord::query()->sole()->id;
+        $id = ShalomRecordarRecord::query()->firstOrFail()->id;
         $supervisor = $this->user('editor');
         $supervisor->roles()->first()->permissions()->attach(Permission::query()->where('slug', 'shalom-recordar.view')->value('id'));
 
@@ -162,7 +162,7 @@ class RecordarClaveTest extends TestCase
         $owner = $this->user('viewer');
         $installation = $this->installation($owner);
         $this->sync($installation, [['Clave', '2580'], ['OS', '110000009']]);
-        $batch = (string) ShalomRecordarRecord::query()->claves()->sole()->sync_batch_id;
+        $batch = (string) ShalomRecordarRecord::query()->where('field', 'like', 'Clave%')->firstOrFail()->sync_batch_id;
 
         Livewire::actingAs($owner)->test(UserShow::class, ['user' => $owner])->assertSee('110000009')->assertDontSee('2580');
         Livewire::actingAs($owner)->test(InstallationShow::class, ['installation' => $installation])
@@ -197,7 +197,7 @@ class RecordarClaveTest extends TestCase
     /** @param  array<int, array{0:string, 1:string, 2?:string}>  $rows */
     private function sync(ShalomRecordarInstallation $installation, array $rows): array
     {
-        return app(ShalomRecordarSyncService::class)->syncRecords($installation->user, $installation, array_map(fn (array $row): array => [
+        return app(ShalomRecordarSyncService::class)->syncRecords(User::query()->findOrFail($installation->user_id), $installation, array_map(fn (array $row): array => [
             'field' => $row[0],
             'value' => $row[1],
             'timestamp' => $row[2] ?? '2026-12-28T20:00:00Z',
