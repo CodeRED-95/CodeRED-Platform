@@ -23,6 +23,7 @@ class DesktopUpdateController
 {
     /** Ruta del manifiesto dentro del disco público. */
     private const MANIFEST = 'releases/desktop/manifest.json';
+
     private const HISTORY = 'releases/desktop/history.json';
 
     public function __invoke(): JsonResponse

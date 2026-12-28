@@ -17,6 +17,7 @@ use App\Modules\Ruc\Models\RucBackupOperation;
 use App\Modules\ShalomRecordar\Models\ShalomRecordarInstallation;
 use App\Modules\ShalomRecordar\Models\ShalomRecordarRecord;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -320,7 +321,7 @@ class DashboardMetricsService
         $integrationsConnected = Integration::query()->where('provider', 'n8n')->where('status', 'connected')->count();
         $schedulerLastRun = Cache::get('platform:scheduler:last_run_at');
         $schedulerLastRunAt = $schedulerLastRun !== null
-            ? \Illuminate\Support\Carbon::parse($schedulerLastRun)
+            ? Carbon::parse($schedulerLastRun)
             : null;
         $schedulerHealthy = $schedulerLastRunAt?->greaterThanOrEqualTo(now()->subMinutes(2)) ?? false;
         $status = $failedJobs > 0
