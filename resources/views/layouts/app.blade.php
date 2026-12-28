@@ -66,6 +66,7 @@
                             'Agencias' => [
                                 ['label' => 'Listado', 'route' => 'admin.agencies.index', 'icon' => '◎', 'can' => Gate::allows('viewAny', \App\Modules\Agencies\Models\Agency::class)],
                                 ['label' => 'Mapa de agencias', 'route' => 'admin.agencies.map', 'icon' => '⌖', 'can' => Gate::allows('viewAny', \App\Modules\Agencies\Models\Agency::class)],
+                                ['label' => 'Claves de paquetes', 'route' => 'admin.shalom-recordar.records.index', 'icon' => 'key', 'can' => $menuUser->hasPermission('shalom-recordar.view') || $menuUser->hasPermission('shalom-recordar.view-own')],
                                 ['label' => 'Sincronizar Shalom', 'route' => 'admin.agencies.import.shalom', 'icon' => '⇪', 'can' => ! $isViewerOnly && Gate::allows('import', \App\Modules\Agencies\Models\Agency::class)],
                                 ['label' => 'Copias de seguridad', 'route' => 'admin.agencies.backups.index', 'icon' => '▣', 'can' => ! $isViewerOnly && $menuUser->hasPermission('agencies.backup.view')],
                             ],
@@ -265,6 +266,7 @@
                             'Agencias' => [
                                 ['label' => 'Listado', 'route' => 'admin.agencies.index', 'icon' => '◎', 'can' => Gate::allows('viewAny', \App\Modules\Agencies\Models\Agency::class)],
                                 ['label' => 'Mapa de agencias', 'route' => 'admin.agencies.map', 'icon' => '⌖', 'can' => Gate::allows('viewAny', \App\Modules\Agencies\Models\Agency::class)],
+                                ['label' => 'Claves de paquetes', 'route' => 'admin.shalom-recordar.records.index', 'icon' => 'key', 'can' => $menuUser->hasPermission('shalom-recordar.view') || $menuUser->hasPermission('shalom-recordar.view-own')],
                                 ['label' => 'Sincronizar Shalom', 'route' => 'admin.agencies.import.shalom', 'icon' => '⇪', 'can' => ! $isViewerOnly && Gate::allows('import', \App\Modules\Agencies\Models\Agency::class)],
                                 ['label' => 'Copias de seguridad', 'route' => 'admin.agencies.backups.index', 'icon' => '▣', 'can' => ! $isViewerOnly && $menuUser->hasPermission('agencies.backup.view')],
                             ],

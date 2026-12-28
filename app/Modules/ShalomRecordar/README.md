@@ -37,7 +37,7 @@ La sincronización utiliza `auth:sanctum` con tokens individuales por instalaci�
 ## Panel
 
 - `/admin/shalom-recordar`
-- `/admin/shalom-recordar/registros`: todo lo sincronizado, con búsqueda por orden o documento, tipo y fecha
+- `/admin/shalom-recordar/registros` (menú Agencias → Claves de paquetes): todo lo sincronizado, con búsqueda por orden o documento, tipo y fecha
 - `/admin/shalom-recordar/users/{user}`
 - `/admin/shalom-recordar/installations/{installation}`
 

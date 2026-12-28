@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\ShalomRecordar;
 
+use App\Livewire\Admin\ShalomRecordar\Index;
 use App\Livewire\Admin\ShalomRecordar\InstallationShow;
 use App\Livewire\Admin\ShalomRecordar\Records;
 use App\Livewire\Admin\ShalomRecordar\UserShow;
@@ -134,6 +135,17 @@ class RecordarClaveTest extends TestCase
             ->assertSee('110000001')->assertDontSee('Mostrar</')
             ->call('revealClave', $id)->assertForbidden();
         Livewire::actingAs($this->user('super-admin'))->test(Records::class)->call('revealClave', $id)->assertSee('2580');
+    }
+
+    public function test_menu_has_its_own_entry_only_for_those_who_can_open_it(): void
+    {
+        $link = route('admin.shalom-recordar.records.index');
+
+        foreach (['super-admin', 'viewer'] as $role) {
+            $this->actingAs($this->user($role))->get(route('profile.show'))->assertOk()->assertSee($link)->assertSee('Claves de paquetes');
+        }
+        $this->actingAs($this->user('editor'))->get(route('profile.show'))->assertOk()->assertDontSee($link);
+        Livewire::actingAs($this->user('super-admin'))->test(Index::class)->assertDontSee($link);
     }
 
     public function test_filters_by_order_document_type_and_lima_day(): void

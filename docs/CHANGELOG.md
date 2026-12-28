@@ -6,7 +6,8 @@
 
 - Extensión privada `shalom-claves-extension` 0.3.0: guarda la clave de cada paquete con su orden, el
   documento del destinatario y la hora, y la sincroniza con Platform.
-- Vista **Registros sincronizados** (`/admin/shalom-recordar/registros`) con búsqueda por orden o documento.
+- Vista **Claves de paquetes** (`/admin/shalom-recordar/registros`), con acceso propio en el menú (Agencias) y
+  búsqueda por orden o documento.
 
 ### Security
 

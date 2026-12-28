@@ -1,5 +1,5 @@
 <div class="space-y-8">
-    <x-ui.page-header title="Registros sincronizados" subtitle="Claves de paquetes y demás datos enviados por las extensiones de Shalom." />
+    <x-ui.page-header title="Claves de paquetes" subtitle="Claves y demás datos sincronizados por las extensiones de Shalom." />
 
     <x-ui.card>
         <div class="grid gap-3 md:grid-cols-3">

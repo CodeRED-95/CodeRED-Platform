@@ -84,7 +84,7 @@ class Records extends Component
             'records' => $records,
             'types' => self::TYPES,
             'filtered' => $this->search !== '' || $this->date !== '' || $this->type !== 'paquetes',
-        ])->layout('layouts.app', ['pageTitle' => 'Registros sincronizados']);
+        ])->layout('layouts.app', ['pageTitle' => 'Claves de paquetes']);
     }
 
     private function day(): ?Carbon

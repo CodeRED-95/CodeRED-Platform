@@ -1,6 +1,5 @@
 <div class="space-y-8">
     <x-ui.page-header title="Shalom Recordar" subtitle="Consulta sincronizaciones por usuario e instalación." />
-    <div class="flex"><x-ui.button href="{{ route('admin.shalom-recordar.records.index') }}">Ver todo lo sincronizado</x-ui.button></div>
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <x-ui.stat-card label="Usuarios con datos" :value="$stats['users']" tone="brand" />
         <x-ui.stat-card label="Instalaciones" :value="$stats['installations']" tone="info" />
