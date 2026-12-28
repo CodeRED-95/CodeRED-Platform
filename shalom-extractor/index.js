@@ -233,10 +233,6 @@ function writeJsonAtomic(fileName, data) {
   fs.renameSync(tempPath, finalPath);
 }
 
-function logJson(tag, payload) {
-  console.log(tag, JSON.stringify(payload, null, 2));
-}
-
 function redactIfNeeded(record) {
   return sanitizeRecord(record);
 }
