@@ -1,0 +1,20 @@
+{
+  "name": "shalom-claves-extension",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Registro privado de las claves de paquetes ingresadas en Shalom.",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "node scripts/validate.mjs .",
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/sync-version.mjs && node scripts/build-extension.mjs",
+    "build:extension": "npm run build && node scripts/validate.mjs dist",
+    "package": "npm run build:extension && node scripts/package-extension.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^16.3.0"
+  }
+}
