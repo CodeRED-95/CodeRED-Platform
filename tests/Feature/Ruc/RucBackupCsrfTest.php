@@ -26,6 +26,7 @@ class RucBackupCsrfTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->enforceCsrf();
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 

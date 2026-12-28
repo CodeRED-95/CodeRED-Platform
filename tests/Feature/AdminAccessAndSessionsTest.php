@@ -30,7 +30,7 @@ class AdminAccessAndSessionsTest extends TestCase
     private function admin(): User
     {
         $admin = User::factory()->create(['status' => 'active']);
-        $role = Role::query()->create(['name' => 'Super Administrador', 'slug' => 'super-admin']);
+        $role = Role::query()->firstOrCreate(['slug' => 'super-admin'], ['name' => 'Super Administrador']);
         $admin->roles()->sync([$role->id]);
 
         return $admin->fresh();

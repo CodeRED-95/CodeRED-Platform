@@ -23,7 +23,7 @@ class UserShowPageRendersTest extends TestCase
     public function test_la_ficha_del_usuario_muestra_accesos_y_sesiones(): void
     {
         $admin = User::factory()->create(['status' => 'active']);
-        $admin->roles()->sync([Role::query()->create(['name' => 'Super Administrador', 'slug' => 'super-admin'])->id]);
+        $admin->roles()->sync([Role::query()->firstOrCreate(['slug' => 'super-admin'], ['name' => 'Super Administrador'])->id]);
 
         $member = User::factory()->create(['status' => 'active']);
         app(ClientSessionManager::class)->start($member, ClientApplication::Mobile, ['device_name' => 'Galaxy S24']);

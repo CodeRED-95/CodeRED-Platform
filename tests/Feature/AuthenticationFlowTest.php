@@ -201,6 +201,8 @@ class AuthenticationFlowTest extends TestCase
 
     public function test_logout_requires_authentication_and_csrf(): void
     {
+        $this->enforceCsrf();
+
         $this->post(route('logout'))->assertStatus(419);
 
         $token = 'csrf-guest-logout';

@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -67,5 +68,21 @@ abstract class TestCase extends BaseTestCase
             $resolved,
             $expected
         ));
+    }
+
+    /**
+     * Laravel omite la comprobación CSRF cuando APP_ENV es `testing`. Las
+     * pruebas que verifican esa protección la reactivan aquí, sin depender del
+     * APP_ENV que tenga el contenedor.
+     */
+    protected function enforceCsrf(): void
+    {
+        $this->app->bind(ValidateCsrfToken::class, fn ($app) => new class($app, $app->make('encrypter')) extends ValidateCsrfToken
+        {
+            protected function runningUnitTests(): bool
+            {
+                return false;
+            }
+        });
     }
 }

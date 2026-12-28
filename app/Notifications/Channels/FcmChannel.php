@@ -7,6 +7,7 @@ namespace App\Notifications\Channels;
 use App\Models\MobileDevice;
 use App\Models\User;
 use App\Notifications\FcmPush;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -36,7 +37,9 @@ use Throwable;
  */
 class FcmChannel
 {
-    public function __construct(private readonly Messaging $messaging) {}
+    // El cliente de Firebase se resuelve al enviar, dentro del try: construirlo lee
+    // la credencial, y si falta el archivo el fallo no debe tumbar la operación.
+    public function __construct(private readonly Container $container) {}
 
     public function send(object $notifiable, Notification $notification): void
     {
@@ -104,7 +107,7 @@ class FcmChannel
                 'notification' => ['channel_id' => 'default'],
             ]));
 
-        $report = $this->messaging->sendMulticast($message, array_keys($tokens));
+        $report = $this->container->make(Messaging::class)->sendMulticast($message, array_keys($tokens));
 
         $caducados = array_merge($report->unknownTokens(), $report->invalidTokens());
 

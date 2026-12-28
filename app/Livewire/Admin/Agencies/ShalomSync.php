@@ -45,7 +45,9 @@ class ShalomSync extends Component
         $path = null;
 
         if ($this->chosenFile) {
-            $path = $this->chosenFile->storeAs($directory, 'chosen-original.json');
+            // El job lo lee del disco por defecto; sin indicarlo, Livewire lo
+            // guardaría en el disco de sus temporales.
+            $path = $this->chosenFile->storeAs($directory, 'chosen-original.json', config('filesystems.default'));
             $run->update(['chosen_storage_path' => $path]);
         }
         Storage::put($directory.'/extractor.log', '['.now()->toIso8601String()."] Ejecución creada.\n");

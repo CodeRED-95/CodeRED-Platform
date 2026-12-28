@@ -110,7 +110,7 @@ class PushNotificationTest extends TestCase
                 return MulticastSendReport::withItems([]);
             });
 
-        (new FcmChannel($messaging))->send($user, new DeclarationGenerated($this->declaracionDe($user)));
+        $this->canal($messaging)->send($user, new DeclarationGenerated($this->declaracionDe($user)));
 
         $this->assertSame(['token-del-usuario'], $enviados);
     }
@@ -122,7 +122,7 @@ class PushNotificationTest extends TestCase
         $messaging = Mockery::mock(Messaging::class);
         $messaging->shouldNotReceive('sendMulticast');
 
-        (new FcmChannel($messaging))->send($user, new DeclarationGenerated($this->declaracionDe($user)));
+        $this->canal($messaging)->send($user, new DeclarationGenerated($this->declaracionDe($user)));
 
         $this->addToAssertionCount(1);
     }
@@ -148,7 +148,7 @@ class PushNotificationTest extends TestCase
             ])
         );
 
-        (new FcmChannel($messaging))->send($user, new DeclarationGenerated($this->declaracionDe($user)));
+        $this->canal($messaging)->send($user, new DeclarationGenerated($this->declaracionDe($user)));
 
         $this->assertDatabaseHas('mobile_devices', ['push_token_hash' => MobileDevice::hashToken('token-vivo')]);
         $this->assertDatabaseMissing('mobile_devices', ['push_token_hash' => MobileDevice::hashToken('token-muerto')]);
@@ -166,7 +166,7 @@ class PushNotificationTest extends TestCase
         $messaging = Mockery::mock(Messaging::class);
         $messaging->shouldReceive('sendMulticast')->once()->andThrow(new \RuntimeException('Firebase caído'));
 
-        (new FcmChannel($messaging))->send($user, new DeclarationGenerated($this->declaracionDe($user)));
+        $this->canal($messaging)->send($user, new DeclarationGenerated($this->declaracionDe($user)));
 
         // El dispositivo sigue registrado: un corte de Firebase no es motivo
         // para dar de baja a nadie.
@@ -183,8 +183,27 @@ class PushNotificationTest extends TestCase
         $messaging = Mockery::mock(Messaging::class);
         $messaging->shouldNotReceive('sendMulticast');
 
-        (new FcmChannel($messaging))->send($user, new DeclarationGenerated($this->declaracionDe($user)));
+        $this->canal($messaging)->send($user, new DeclarationGenerated($this->declaracionDe($user)));
 
         $this->addToAssertionCount(1);
+    }
+
+    public function test_sin_credencial_de_firebase_el_historial_se_guarda_y_nada_falla(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+        MobileDevice::factory()->create(['user_id' => $user->getKey()]);
+
+        $this->app->bind(Messaging::class, fn () => throw new \RuntimeException('credencial ausente'));
+
+        $user->notify(new DeclarationGenerated($this->declaracionDe($user)));
+
+        $this->assertSame(1, $user->notifications()->count());
+    }
+
+    private function canal(Messaging $messaging): FcmChannel
+    {
+        $this->app->instance(Messaging::class, $messaging);
+
+        return $this->app->make(FcmChannel::class);
     }
 }

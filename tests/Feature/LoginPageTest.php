@@ -15,7 +15,7 @@ class LoginPageTest extends TestCase
     {
         $this->get('/login')
             ->assertOk()
-            ->assertSee('Tu centro de operaciones')
+            ->assertSee('Tu operación, más clara.')
             ->assertSee('Iniciar sesión')
             ->assertSee('Plataforma modular • Segura • Confiable')
             ->assertDontSee('Seguridad 0')
@@ -112,6 +112,8 @@ class LoginPageTest extends TestCase
 
     public function test_login_rejects_request_without_csrf_token(): void
     {
+        $this->enforceCsrf();
+
         $this->post(route('login.store'), [
             'email' => 'admin@example.test',
             'password' => 'Secret123!',

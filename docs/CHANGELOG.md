@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-28
+
+### Fixed
+
+- Si falta la credencial de Firebase, generar una declaración o resolver una
+  solicitud de acceso ya no falla: se guarda el historial y solo se omite el push.
+- El archivo Chosen opcional se guarda siempre en el disco del que lo lee el job.
+- Las pruebas de CSRF ya no dependen del `APP_ENV` del contenedor y la del login
+  usa el texto del diseño vigente.
+
 ## 2026-10-22
 
 ### Added
