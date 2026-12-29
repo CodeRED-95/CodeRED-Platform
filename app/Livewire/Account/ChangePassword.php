@@ -4,6 +4,7 @@ namespace App\Livewire\Account;
 
 use App\Core\Auth\AuthenticatedHome;
 use App\Models\User;
+use App\Services\Auth\ClientSessionManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
@@ -22,7 +23,7 @@ class ChangePassword extends Component
         abort_unless(Auth::check(), 403);
     }
 
-    public function updatePassword(AuthenticatedHome $home): void
+    public function updatePassword(AuthenticatedHome $home, ClientSessionManager $sessions): void
     {
         $validated = $this->validate([
             'current_password' => ['required', 'current_password'],
@@ -41,6 +42,7 @@ class ChangePassword extends Component
             'password' => Hash::make($validated['password']),
             'must_change_password' => false,
         ])->save();
+        $sessions->revokeAfterPasswordChange($user, $user, request());
 
         $this->reset(['current_password', 'password', 'password_confirmation']);
 

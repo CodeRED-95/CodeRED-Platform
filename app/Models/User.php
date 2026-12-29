@@ -214,10 +214,11 @@ class User extends Authenticatable implements CanResetPassword
 
     public function sendPasswordResetNotification($token): void
     {
-        $url = route('password.reset', [
+        // La base sale de la configuración, nunca de las cabeceras de la petición.
+        $url = rtrim((string) config('app.url'), '/').route('password.reset', [
             'token' => $token,
             'email' => $this->email,
-        ]);
+        ], false);
         $log = EmailLog::query()->create([
             'user_id' => $this->getKey(),
             'recipient' => (string) $this->email,

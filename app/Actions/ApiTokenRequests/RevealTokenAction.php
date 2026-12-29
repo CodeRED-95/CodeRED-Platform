@@ -3,6 +3,7 @@
 namespace App\Actions\ApiTokenRequests;
 
 use App\Enums\ApiTokenRequestStatus;
+use App\Exceptions\OtpNotValidatedException;
 use App\Exceptions\TokenAlreadyRevealedException;
 use App\Models\ApiTokenRequest;
 use App\Services\ApiTokens\AuditService;
@@ -23,6 +24,7 @@ class RevealTokenAction
      * @return string Token en plaintext (temporal)
      *
      * @throws TokenAlreadyRevealedException
+     * @throws OtpNotValidatedException
      * @throws \InvalidArgumentException
      */
     public function execute(
@@ -59,6 +61,12 @@ class RevealTokenAction
                 throw new TokenAlreadyRevealedException;
             }
 
+            // Sin un administrador identificado, el código enviado al correo es
+            // la única prueba de que quien pide el token es quien lo solicitó.
+            if ($user === null && ! $lockedRequest->hasOtpBeenValidated()) {
+                throw new OtpNotValidatedException;
+            }
+
             // Obtener el token cifrado
             if (! $lockedRequest->token_ciphertext) {
                 AuditService::logTokenRevealDenied(
@@ -78,7 +86,7 @@ class RevealTokenAction
             // Marcar como revelado
             $lockedRequest->update([
                 'token_revealed_at' => now(),
-                'token_revealed_by_type' => 'admin',
+                'token_revealed_by_type' => $user === null ? 'public_requester' : 'admin',
                 'token_revealed_by_user_id' => $user?->id,
             ]);
 

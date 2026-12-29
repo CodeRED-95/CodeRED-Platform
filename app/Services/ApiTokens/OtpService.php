@@ -146,7 +146,7 @@ class OtpService
         $otp->markAsValidated();
 
         // Actualizar request
-        $request->update(['otp_validated_at' => now()]);
+        $request->forceFill(['otp_validated_at' => now()])->save();
 
         // Registrar éxito en auditoría
         TokenRequestAuditLog::logAction(

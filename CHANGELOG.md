@@ -6,6 +6,21 @@ El formato se basa en [Mantener un Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## [4.34.6] - 2026-12-28
+
+### Seguridad
+
+- Refuerzo del restablecimiento de contraseña, de la revocación de tokens y del acceso de Shalom Recordar.
+- Cambiar la contraseña cierra las sesiones de Mobile y Desktop. Los tokens de integración siguen activos.
+- Para ver un token aprobado hay que escribir el código enviado al correo.
+
+### Corregido
+
+- La página de seguimiento muestra el campo para escribir ese código; antes no aparecía.
+- Editar un usuario conserva los accesos que el formulario no muestra, como «Acceso representantes legales».
+
+---
+
 ## [4.34.5] - 2026-12-28
 
 ### Seguridad

@@ -25,5 +25,6 @@ class NginxCompressionConfigurationTest extends TestCase
         $this->assertStringContainsString('HTTP_X_FORWARDED_HOST', $config);
         $this->assertStringContainsString('HTTP_X_FORWARDED_PROTO', $config);
         $this->assertStringContainsString('HTTP_X_FORWARDED_PORT', $config);
+        $this->assertStringContainsString('HTTP_X_FORWARDED_PREFIX ""', $config);
     }
 }

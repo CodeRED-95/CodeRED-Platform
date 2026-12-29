@@ -570,6 +570,8 @@ class Index extends Component
 
     public function revealToken(RevealTokenAction $action): void
     {
+        Gate::authorize('api-token-requests.reveal_token');
+
         if (! $this->selectedId) {
             return;
         }

@@ -94,6 +94,10 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(3)->by('password-reset-ip:'.$request->ip()),
             Limit::perHour(10)->by('password-reset-email:'.hash_hmac('sha256', mb_strtolower(trim((string) $request->input('email'))), config('app.key'))),
         ]);
+        RateLimiter::for('shalom-recordar-login', fn (Request $request): array => [
+            Limit::perMinute(10)->by('shalom-recordar-login-ip:'.$request->ip()),
+            Limit::perMinute(5)->by('shalom-recordar-login-user:'.hash_hmac('sha256', mb_strtolower(trim((string) $request->input('email'))), config('app.key'))),
+        ]);
         RateLimiter::for('shalom-recordar', fn (Request $request): Limit => $this->tokenLimit($request, 60, 'shalom-recordar'));
     }
 
