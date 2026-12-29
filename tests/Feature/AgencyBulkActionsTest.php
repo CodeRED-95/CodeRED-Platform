@@ -8,6 +8,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Modules\Agencies\Actions\BulkActivateAgenciesAction;
+use App\Modules\Agencies\Actions\BulkDeactivateAgenciesAction;
 use App\Modules\Agencies\Actions\BulkForceDeleteAgenciesAction;
 use App\Modules\Agencies\Actions\BulkRestoreAgenciesAction;
 use App\Modules\Agencies\Enums\AgencyStatus;
@@ -47,17 +48,19 @@ class AgencyBulkActionsTest extends TestCase
         $component->call('clearSelection')->assertSet('selectedAgencyIds', []);
     }
 
-    public function test_bulk_activation_only_changes_under_review_and_audits_actor(): void
+    public function test_bulk_activation_changes_inactive_and_under_review_and_audits_actor(): void
     {
         $actor = $this->actor(['agencies.view', 'agencies.manage_status']);
         $review = Agency::factory()->create(['status' => AgencyStatus::UnderReview]);
         $active = Agency::factory()->create(['status' => AgencyStatus::Active]);
         $inactive = Agency::factory()->create(['status' => AgencyStatus::Inactive]);
+        $closed = Agency::factory()->create(['status' => AgencyStatus::TemporarilyClosed]);
+        $moved = Agency::factory()->create(['status' => AgencyStatus::Moved, 'has_moved' => true]);
 
         Livewire::actingAs($actor)->test(Index::class)
-            ->set('selectedAgencyIds', [$review->id, $active->id, $inactive->id, 999999, $review->id])
-            ->assertSee('1 están En revisión')
-            ->assertSee('3 serán ignoradas')
+            ->set('selectedAgencyIds', [$review->id, $active->id, $inactive->id, $closed->id, $moved->id, 999999, $review->id])
+            ->assertSee('Inactivas o en revisión que se activarán: 2.')
+            ->assertSee('Se ignorarán: 4')
             ->call('prepareBulkAction', 'activate')
             ->call('activateSelected')
             ->assertSet('selectedAgencyIds', [])
@@ -65,7 +68,11 @@ class AgencyBulkActionsTest extends TestCase
 
         $this->assertSame(AgencyStatus::Active, $review->fresh()->status);
         $this->assertSame(AgencyStatus::Active, $active->fresh()->status);
-        $this->assertSame(AgencyStatus::Inactive, $inactive->fresh()->status);
+        $this->assertSame(AgencyStatus::Active, $inactive->fresh()->status);
+        $this->assertSame(AgencyStatus::TemporarilyClosed, $closed->fresh()->status);
+        $this->assertSame(AgencyStatus::Moved, $moved->fresh()->status);
+        $this->assertDatabaseHas('agency_change_logs', ['agency_id' => $inactive->id, 'user_id' => $actor->id, 'action' => 'updated']);
+        $this->assertDatabaseHas('agency_sync_changes', ['agency_internal_id' => $inactive->id, 'operation' => 'upsert']);
         $this->assertDatabaseHas('agency_change_logs', ['agency_id' => $review->id, 'user_id' => $actor->id, 'action' => 'updated']);
         $this->assertDatabaseHas('agency_sync_changes', ['agency_internal_id' => $review->id, 'operation' => 'upsert']);
     }
@@ -91,6 +98,35 @@ class AgencyBulkActionsTest extends TestCase
         $this->assertNotSoftDeleted($active);
         $this->assertNotSoftDeleted($review);
         $this->assertNotSoftDeleted($inactive);
+    }
+
+    public function test_bulk_deactivation_does_not_count_moved_agencies(): void
+    {
+        $this->actingAs($this->actor(['agencies.view', 'agencies.manage_status']));
+        $moved = Agency::factory()->create(['status' => AgencyStatus::Moved, 'has_moved' => true]);
+
+        $result = app(BulkDeactivateAgenciesAction::class)->execute([$moved->id]);
+
+        $this->assertSame(0, $result['deactivated']);
+        $this->assertSame(1, $result['ignored']);
+        $this->assertSame(AgencyStatus::Moved, $moved->fresh()->status);
+    }
+
+    public function test_activating_the_whole_last_page_of_inactive_returns_to_an_existing_page(): void
+    {
+        Agency::factory()->count(18)->create(['status' => AgencyStatus::Inactive]);
+
+        Livewire::actingAs($this->actor(['agencies.view', 'agencies.manage_status']))->test(Index::class)
+            ->set('status', AgencyStatus::Inactive->value)
+            ->call('gotoPage', 2)
+            ->call('togglePageSelection')
+            ->assertSet('selectedAgencyIds', fn (array $ids): bool => count($ids) === 3)
+            ->call('prepareBulkAction', 'activate')
+            ->call('activateSelected')
+            ->assertSet('paginators.page', 1)
+            ->assertDontSee('No hay agencias que coincidan');
+
+        $this->assertSame(3, Agency::query()->where('status', AgencyStatus::Active)->count());
     }
 
     public function test_bulk_actions_require_confirmation(): void

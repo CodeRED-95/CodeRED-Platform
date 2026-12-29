@@ -6,6 +6,20 @@ El formato se basa en [Mantener un Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## [4.34.0] - 2026-12-28
+
+### Añadido
+
+- «Activar seleccionadas» en Agencias también activa las inactivas; antes solo aceptaba las que estaban en revisión.
+
+### Corregido
+
+- La barra de acciones en lote queda fija a la vista al marcar cualquier fila.
+- Las agencias trasladadas ya no se cuentan como desactivadas cuando en realidad no cambiaban.
+- Al vaciar la última página de un filtro con una acción en lote, el listado vuelve a la última página existente.
+
+---
+
 ## [4.33.6] - 2026-09-07
 
 ### Corregido

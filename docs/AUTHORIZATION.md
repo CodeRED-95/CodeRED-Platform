@@ -67,7 +67,8 @@ El último Super Administrador activo no puede eliminarse, desactivarse ni perde
 
 | Acción | Permiso | Efecto |
 |---|---|---|
-| Activar seleccionadas | `agencies.manage_status` | Solo `under_review` → `active` |
+| Activar seleccionadas | `agencies.manage_status` | `under_review` o `inactive` → `active`; ignora cerradas temporalmente y trasladadas |
+| Desactivar seleccionadas | `agencies.manage_status` | Cualquier estado salvo trasladada → `inactive` |
 | Eliminar seleccionadas | `agencies.delete` | Soft Delete hacia papelera |
 | Restaurar seleccionadas | `agencies.restore` | Solo papelera y con prevalidación de identidad |
 | Eliminar definitivamente | `agencies.delete` + `agencies.restore` | Solo papelera y confirmación `ELIMINAR` |

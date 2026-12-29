@@ -225,7 +225,7 @@ class Index extends Component
 
         $result = $action->execute($this->selectedIds(true));
         $this->clearSelection();
-        $this->dispatch('toast', type: 'success', message: 'Se activaron '.$result['activated'].' agencias. Se ignoraron '.$result['ignored'].' porque no estaban en revisión o ya no existen.');
+        $this->dispatch('toast', type: 'success', message: 'Se activaron '.$result['activated'].' agencias. Se ignoraron '.$result['ignored'].' porque ya estaban activas, están cerradas temporalmente o trasladadas, o ya no existen.');
     }
 
     public function deactivateSelected(BulkDeactivateAgenciesAction $action): void
@@ -238,7 +238,7 @@ class Index extends Component
 
         $result = $action->execute($this->selectedIds(true));
         $this->clearSelection();
-        $this->dispatch('toast', type: 'success', message: 'Se desactivaron '.$result['deactivated'].' agencias. Se ignoraron '.$result['ignored'].' porque ya estaban inactivas o no existen.');
+        $this->dispatch('toast', type: 'success', message: 'Se desactivaron '.$result['deactivated'].' agencias. Se ignoraron '.$result['ignored'].' porque ya estaban inactivas, están trasladadas o no existen.');
     }
 
     public function deleteSelected(BulkDeleteAgenciesAction $action): void
@@ -330,6 +330,14 @@ class Index extends Component
             ->orderBy($this->sortField, $this->sortDirection)
             ->paginate($this->perPage);
 
+        // Una acción en lote puede vaciar la última página del filtro.
+        if ($agencies->isEmpty() && $agencies->currentPage() > 1) {
+            $this->setPage($agencies->lastPage());
+            $agencies = $searchService->adminQuery($filters)
+                ->orderBy($this->sortField, $this->sortDirection)
+                ->paginate($this->perPage);
+        }
+
         $selectedIds = $this->selectedIds();
         $trashView = $this->withTrashed === 'only';
         $selectedAgencies = $trashView
@@ -349,7 +357,8 @@ class Index extends Component
             'allPageSelected' => $pageIds !== [] && array_diff($pageIds, $selectedIds) === [],
             'bulkSummary' => [
                 'selected' => count($selectedIds),
-                'reviewable' => (clone $selectedAgencies)->where('status', AgencyStatus::UnderReview->value)->count(),
+                'activatable' => (clone $selectedAgencies)->where('has_moved', false)->whereIn('status', BulkActivateAgenciesAction::ACTIVATABLE)->count(),
+                'deactivatable' => (clone $selectedAgencies)->where('has_moved', false)->where('status', '<>', AgencyStatus::Inactive->value)->count(),
                 'preview_names' => (clone $selectedAgencies)->limit(5)->pluck('name')->all(),
             ],
             'trashView' => $trashView,

@@ -20,7 +20,8 @@ final class BulkDeactivateAgenciesAction
 
             foreach ($agencies->chunk(25) as $chunk) {
                 foreach ($chunk as $agency) {
-                    if ($agency->status === AgencyStatus::Inactive) {
+                    // Con has_moved el modelo forzaría el estado a Trasladada al guardar.
+                    if ($agency->has_moved || $agency->status === AgencyStatus::Inactive) {
                         continue;
                     }
 
