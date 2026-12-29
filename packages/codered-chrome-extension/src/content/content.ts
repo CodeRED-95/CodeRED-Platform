@@ -6,7 +6,7 @@ import { statusNotice } from '../models/agency';
 import { searchAgencies } from '../search/agency-search';
 import { buildMapsUrl, normalizeText } from '../utils/format';
 import { getChosenTextForActiveChannel, selectAgencyInDestination } from './agency-selector';
-import { detectComboboxChannel, selectAgencyInCombobox } from './destination-combobox';
+import { detectComboboxChannel, hasAddedServiceOrderProducts, selectAgencyInCombobox } from './destination-combobox';
 import { bindChannelButtons, detectActiveShalomChannelState, type ShalomChannel } from './shalom-page-adapter';
 import { createServiceOrderLockController } from './service-order-lock';
 import { EMPTY_BLOCK_RULE_SET, parseBlockRuleSet } from '../shared/block-rules';
@@ -155,6 +155,10 @@ export function createShalomContentController(dependencies: ContentControllerDep
 
   function findInjectionTarget(): InjectionTarget | null {
     const pageContext = resolvePageContext(window.location.pathname);
+    if (pageContext.site === 'sysnewos') {
+      const topbarTarget = findServiceOrderTopbarTarget(pageContext.mode);
+      if (topbarTarget) return topbarTarget;
+    }
     if (pageContext.module === 'service-order-items') {
       return findServiceOrderItemsTarget();
     }
@@ -177,7 +181,18 @@ export function createShalomContentController(dependencies: ContentControllerDep
   }
 
   /**
-   * En /service-order/items no hay cabecera donde colgarse: el buscador se
+   * Cabecera actual de sysnewos: `header.topbar`, dentro de `.app-frame`. El
+   * buscador va justo antes del bloque derecho (tutorial, agencia y usuario).
+   */
+  function findServiceOrderTopbarTarget(mode: InjectionTarget['mode']): InjectionTarget | null {
+    const topbar = Array.from(document.querySelectorAll('.service-order-module .topbar, header.topbar'))
+      .find((element): element is HTMLElement => element instanceof HTMLElement && isElementVisible(element));
+    if (!topbar) return null;
+    return { element: topbar, parent: topbar, before: topbar.querySelector(':scope > .topbar__right'), selector: 'topbar', mode };
+  }
+
+  /**
+   * Respaldo para el diseño anterior: en /service-order/items no habia cabecera donde colgarse: el buscador se
    * inserta dentro de la tarjeta "Agencia de destino", justo debajo de su
    * titulo y encima del campo nativo.
    */
@@ -340,7 +355,12 @@ export function createShalomContentController(dependencies: ContentControllerDep
   }
 
   function handleRouteChange(): void {
-    if (!isSupportedShalomPage()) return;
+    if (!isSupportedShalomPage()) {
+      // La cabecera de sysnewos sobrevive al cambio de paso: sin esto la barra
+      // quedaria visible en rutas donde no debe funcionar.
+      document.getElementById(CONTAINER_ID)?.remove();
+      return;
+    }
     serviceOrderLock.refresh();
     const container = document.getElementById(CONTAINER_ID);
     if (container && !container.isConnected) {
@@ -512,6 +532,11 @@ export function createShalomContentController(dependencies: ContentControllerDep
     input: HTMLInputElement | null | undefined,
     message: HTMLElement | null | undefined,
   ): Promise<void> {
+    if (!hasAddedServiceOrderProducts(document)) {
+      if (message) message.textContent = 'Agregue un producto para seleccionar destino.';
+      return;
+    }
+
     if (message) message.textContent = 'Seleccionando destino en Shalom Control…';
 
     try {
@@ -766,7 +791,7 @@ interface SearchInsertionPoint {
 }
 
 function mountSearchContainer(target: InjectionTarget, container: HTMLElement): void {
-  if (target.mode === 'neutral' && target.parent) {
+  if (target.parent) {
     target.parent.classList.add('codered-search-host');
     target.parent.insertBefore(container, target.before ?? null);
     container.dataset.insertionReason = 'before-service-order-block';
@@ -936,6 +961,8 @@ function searchStyles(): string {
     #${CONTAINER_ID} .codered-notice { border-radius: 8px !important; padding: 8px !important; font-size: 12px !important; line-height: 1.35 !important; }
     #${CONTAINER_ID} .codered-notice-warning { background: rgba(245,158,11,.16) !important; color: #fde68a !important; }
     #${CONTAINER_ID} .codered-notice-danger { background: rgba(239,68,68,.16) !important; color: #fecaca !important; }
+    .topbar > #${CONTAINER_ID}.codered-shalom-search { flex: 1 1 200px !important; min-width: 200px !important; max-width: 420px !important; margin: 0 0 0 auto !important; }
+    .topbar > #${CONTAINER_ID} .codered-search-wrapper { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
     .codered-search-host { overflow: visible !important; }
     @media (max-width: 1200px) { #${CONTAINER_ID} .codered-search-wrapper { width: 320px !important; } }
     @media (max-width: 1100px) { #${CONTAINER_ID} .${RESULTS_PANEL_CLASS} { width: min(760px, calc(100vw - 24px)) !important; } #${CONTAINER_ID} .${RESULTS_GRID_CLASS} { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }

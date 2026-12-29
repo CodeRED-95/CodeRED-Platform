@@ -1,5 +1,51 @@
 # Changelog
 
+## 2.9.6 - 2026-12-28
+
+- Vuelve a mostrar el buscador en la parte superior de `sysnewos`: Shalom cambió
+  la cabecera a `header.topbar` y la barra ya no encontraba dónde insertarse.
+- En `/service-order/items` usa esa misma cabecera; la tarjeta «Agencia de
+  destino» queda como respaldo.
+- Retira la barra al pasar a un paso donde el buscador no funciona.
+
+## Empaquetado 2.9.5 - 2026-10-23
+
+- Añade `npm run package:store` para compilar en una carpeta temporal, conservar
+  intacto el `dist` instalado y generar un ZIP específico para Chrome Web Store.
+- Comprueba los scripts importados por el service worker y las páginas antes de
+  empaquetar, incluidos archivos ausentes e imports dinámicos no admitidos en
+  el worker. No cambia el comportamiento del buscador.
+
+## 2.9.5 - 2026-10-22
+
+- Impide seleccionar destino desde el buscador en PRODUCTOS si el pedido
+  aún no tiene productos agregados y muestra «Agregue un producto para
+  seleccionar destino». La comprobación se repite en cada selección.
+
+## 2.9.4 - 2026-10-22
+
+- Adapta la selección al modal nuevo: filtra en su buscador independiente,
+  confirma la opción con click y verifica el destino y el cierre de la ventana.
+- Conserva la selección por mousedown para el combobox anterior.
+
+## 2.9.3 - 2026-10-22
+
+- Reconoce el `ul[role="listbox"]` real de sysnewos y completa la selección
+  aunque el modal renderice dos copias equivalentes de la opción.
+
+## 2.9.2 - 2026-10-22
+
+- Abre el selector nativo antes de buscar la agencia y cierra el modal de
+  Shalom después de confirmar la selección.
+- Añade fallback por etiqueta completa para las opciones que ya no exponen
+  `data-key`.
+
+## 2.9.1 - 2026-10-22
+
+- Actualiza la selección de agencias en `sysnewos`: confirma el formato real
+  del campo de destino (`DEP, PROV, DIST - AGENCIA`) después del filtrado y la
+  selección por `mousedown`.
+
 ## 2.9.0 - 2026-08-25
 
 - Los tres enlaces del pie del popup dejan de estar deshabilitados: Ayuda y Privacidad abren las paginas publicas de CodeRED Platform, y Acerca de muestra version, plataforma, agencias en cache y ultima sincronizacion sin salir del popup.

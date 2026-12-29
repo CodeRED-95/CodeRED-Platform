@@ -2,7 +2,7 @@
 
 ## Versión
 
-Fuente única de verdad: `package.json` (`2.9.0`).
+Fuente única de verdad: `package.json` (`2.9.6`).
 
 Extension Chrome Manifest V3 para inyectar un buscador de agencias dentro de Shalom Control y consultar agencias usando CodeRED Platform como unica fuente oficial.
 
@@ -101,6 +101,34 @@ npm run package
 ```
 
 El ZIP queda en `packages/codered-chrome-extension/release/codered-chrome-extension-<version>.zip` y se genera con la version real leida desde `package.json`.
+
+### Preparar el ZIP para Chrome Web Store
+
+Desde esta carpeta, ejecuta las comprobaciones y el empaquetado para la tienda:
+
+```bash
+npm test
+npm run typecheck
+npm run lint
+npm run package:store
+```
+
+En Windows, el empaquetador necesita PowerShell 7 (`pwsh`); en Linux, `zip`.
+El resultado es `release/codered-chrome-store-<version>.zip`, con
+`manifest.json` en la raíz, sin `key`, `update_url`, credenciales, pruebas ni
+dependencias de desarrollo. El comando imprime el tamaño y SHA-256.
+
+La compilación se realiza en una carpeta temporal: no vacía ni modifica el
+`dist` que puedes tener cargado en Chrome. Antes de entregar el ZIP, valida
+también los imports transitivos del service worker y las páginas de la extensión.
+
+El mensaje «An unknown error occurred when fetching the script» no identifica
+por sí solo qué archivo falló. Un build normal vacía `dist` durante su primera
+fase; si Chrome intenta cargar un script en ese intervalo, puede fallar. Es una
+causa posible, no un diagnóstico confirmado de un error histórico. Si el aviso
+se repite fuera de una compilación, conserva el mensaje completo y comprueba la
+carpeta seleccionada al cargar la extensión. El ZIP validado no implica aprobación
+ni publicación automática en Chrome Web Store.
 
 ## Cache y sincronizacion
 

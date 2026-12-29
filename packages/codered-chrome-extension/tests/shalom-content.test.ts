@@ -507,6 +507,50 @@ describe('Shalom Control DOM integration', () => {
     expect(['t', 'a']).toContain(select.value);
   });
 
+  it('exige productos agregados antes de seleccionar destino y vuelve a bloquear al retirar el último', async () => {
+    window.history.replaceState({}, '', '/service-order/items');
+    document.body.innerHTML = `<header class="mdl-layout__header-row"></header>
+      <form id="form-product"><input id="product-description" value="Caja" />
+        <input id="product-weight" type="number" value="2" /></form>
+      <section><h2>Agencia de destino</h2>
+        <input id="destination-agency" readonly value="LAMBAYEQUE, CHICLAYO, CHICLAYO - CHICLAYO HUB" /></section>
+      <section><h2> Selección de modalidad </h2>
+        <input type="radio" name="transport-type" value="terrestrial" checked />
+        <div id="cost-rows">AGREGUE UN PRODUCTO</div></section>`;
+    const destination = document.querySelector<HTMLInputElement>('#destination-agency')!;
+    const openDestination = vi.fn();
+    destination.addEventListener('click', openDestination);
+    const controller = createShalomContentController({ requestCatalog: async () => [terrestrialAgency] });
+    await controller.mount();
+    const input = document.querySelector<HTMLInputElement>('#codered-search-input')!;
+    const chooseAgency = async () => {
+      input.value = 'chiclayo';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 180));
+      document.querySelector<HTMLButtonElement>('.codered-agency-card')!.click();
+      await Promise.resolve();
+    };
+
+    // Escribir un producto en el formulario no equivale a agregarlo.
+    await chooseAgency();
+    expect(document.querySelector('.codered-search-message')?.textContent).toBe('Agregue un producto para seleccionar destino.');
+    expect(openDestination).not.toHaveBeenCalled();
+    expect(input.value).toBe('chiclayo');
+    expect(destination.value).toBe('LAMBAYEQUE, CHICLAYO, CHICLAYO - CHICLAYO HUB');
+
+    // Un producto agregado permite seleccionar, aunque su costo sea cero.
+    document.querySelector('#cost-rows')!.innerHTML = '<div><span>Caja</span><input type="number" value="0" disabled /></div>';
+    await chooseAgency();
+    expect(input.value).toBe('');
+    expect(document.querySelector('.codered-search-message')?.textContent).not.toContain('Agregue un producto');
+
+    document.querySelector('#cost-rows')!.textContent = 'AGREGUE UN PRODUCTO';
+    await chooseAgency();
+    expect(document.querySelector('.codered-search-message')?.textContent).toBe('Agregue un producto para seleccionar destino.');
+    expect(openDestination).not.toHaveBeenCalled();
+    expect(input.value).toBe('chiclayo');
+  });
+
   it('keeps service-order neutral and never selects a destination', async () => {
     const dom = new JSDOM('<!doctype html><html><body><main class="mx-2 md:mx-5 lg:mx-10 xl:mx-auto xl:max-w-7xl flex flex-col md:h-screen service-order-module"><div class="flex lg:justify-between max-lg:flex-col py-3 lg:items-center gap-y-2 gap-x-20"><div class="flex gap-2 max-lg:flex-col flex-1"><div>Empresarial: ADM_TERMINAL</div></div><div class="flex items-center lg:gap-x-12 gap-x-4 justify-end"><div>AV. ARIAS ARAGUEZ</div><div class="flex items-center gap-x-2.5"><div>VICTOR SANTIAGO ARROYO BILBAO</div></div></div></div></main></body></html>', { url: 'https://app.shalomcontrol.com/service-order/' });
     globalThis.window = dom.window as unknown as Window & typeof globalThis;
@@ -750,6 +794,45 @@ describe('restored injected search experience', () => {
     await new Promise((resolve) => setTimeout(resolve, 180));
     (document.querySelector('.codered-agency-card') as HTMLElement).click();
     expect(selectA.value).toBe('a');
+  });
+
+  describe('cabecera .topbar de sysnewos', () => {
+    // Estructura leida de la pagina real el 2026-12-28.
+    const markup = '<main class="app-shell service-order-module"><button class="fixed lg:top-32"></button><div class="app-frame"><header class="topbar"><div class="topbar__left"><h1 class="topbar__brand">Empresarial</h1></div><div class="topbar__cat"></div><div class="topbar__right"><div class="topbar__agency"></div></div></header><section class="app-page"><h2>Agencia de destino</h2></section></div></main>';
+
+    it.each(['/service-order', '/service-order/items'])('monta la barra una sola vez en %s', async (path) => {
+      window.history.replaceState({}, '', path);
+      document.body.innerHTML = markup;
+      const controller = createShalomContentController({ requestCatalog: async () => [terrestrialAgency] });
+
+      expect(await controller.mount()).toMatchObject({ success: true, reason: 'mounted' });
+      expect(controller.injectSearchIfPossible().reason).toBe('already-mounted');
+
+      const bars = document.querySelectorAll('#mi-buscador-contenedor');
+      expect(bars).toHaveLength(1);
+      expect(bars[0].parentElement?.className).toContain('topbar');
+      expect(bars[0].previousElementSibling?.className).toBe('topbar__cat');
+      expect(bars[0].nextElementSibling?.className).toBe('topbar__right');
+    });
+
+    it('retira la barra al pasar a una ruta no admitida y la repone al volver', async () => {
+      window.history.replaceState({}, '', '/service-order');
+      document.body.innerHTML = markup;
+      const controller = createShalomContentController({ requestCatalog: async () => [terrestrialAgency] });
+      await controller.mount();
+      controller.startInjectionObserver();
+
+      window.history.replaceState({}, '', '/service-order/print-preview');
+      document.querySelector('.app-page')!.innerHTML = '<p></p>';
+      await new Promise((resolve) => setTimeout(resolve, 180));
+      expect(document.getElementById('mi-buscador-contenedor')).toBeNull();
+
+      window.history.replaceState({}, '', '/service-order');
+      document.querySelector('.app-page')!.innerHTML = '<p></p>';
+      await new Promise((resolve) => setTimeout(resolve, 180));
+      expect(document.querySelector('.topbar > #mi-buscador-contenedor')).not.toBeNull();
+      controller.stopInjectionObserver();
+    });
   });
 
   it('closes results with Escape', async () => {

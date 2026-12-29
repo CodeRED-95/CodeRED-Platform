@@ -1,6 +1,6 @@
 {
   "name": "@codered/chrome-extension",
-  "version": "2.9.0",
+  "version": "2.9.6",
   "private": true,
   "type": "module",
   "description": "Buscador Shalom Control para Google Chrome.",
@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "package": "npm run build:extension && node scripts/package-extension.mjs",
+    "package:store": "node scripts/package-store.mjs",
     "validate:extension": "node scripts/validate-extension-build.mjs",
     "build:extension": "npm run build && npm run validate:extension"
   },
