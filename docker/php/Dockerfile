@@ -5,10 +5,13 @@ RUN apk add --no-cache \
     curl \
     git \
     icu-dev \
+    # libedit, lz4-libs y zstd-libs: las necesitan psql/pg_dump/pg_restore,
+    # que se copian más abajo desde la imagen de PostgreSQL.
+    libedit \
     libpq-dev \
     libzip-dev \
+    lz4-libs \
     oniguruma-dev \
-    postgresql16-client \
     su-exec \
     unzip \
     zip \
@@ -17,6 +20,7 @@ RUN apk add --no-cache \
     # sin declararlo aquí una actualización de la imagen base podría
     # dejarlo fuera y romper backup/restore. Ver docs-ruc/BACKUP_FORMAT.md.
     zstd \
+    zstd-libs \
     nodejs \
     npm \
   && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS linux-headers \
@@ -30,6 +34,22 @@ RUN apk add --no-cache \
   # procesos (ver docker/php/fpm/www.conf).
   && docker-php-ext-install pdo_pgsql mbstring intl zip opcache pcntl \
   && apk del .build-deps
+
+# Cliente de PostgreSQL 16 (psql, pg_dump, pg_restore), tomado de la misma imagen
+# que usa el servicio postgres en docker-compose.yml. Alpine retiró el paquete
+# postgresql16-client, y un cliente más nuevo no sirve: sus dumps no se pueden
+# restaurar con herramientas de la versión 16. Si cambia la versión mayor del
+# servidor, cámbiela también aquí. Solo se copian los binarios: libpq es la de
+# Alpine (compatible hacia atrás), la misma con la que se compila pdo_pgsql.
+# La comprobación hace fallar el build, y no el primer backup, si falta algo.
+COPY --from=postgres:16-alpine \
+    /usr/local/bin/psql \
+    /usr/local/bin/pg_dump \
+    /usr/local/bin/pg_restore \
+    /usr/local/bin/
+RUN psql --version | grep -F ' 16.' \
+  && pg_dump --version | grep -F ' 16.' \
+  && pg_restore --version | grep -F ' 16.'
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

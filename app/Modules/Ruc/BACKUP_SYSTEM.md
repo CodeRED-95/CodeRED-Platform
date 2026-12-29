@@ -403,7 +403,7 @@ docker compose exec app pg_dump --version
 
 Deben apuntar a PostgreSQL 16.x (mismo major que `docker compose exec
 postgres postgres --version`). Si faltan, `docker/php/Dockerfile` debe
-instalar `postgresql16-client` — reconstruir con
+copiar esos binarios desde `postgres:16-alpine` — reconstruir con
 `docker compose build app queue scheduler`.
 
 ---

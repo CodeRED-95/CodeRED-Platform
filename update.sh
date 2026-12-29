@@ -746,7 +746,7 @@ if docker compose exec -T app sh -c 'command -v pg_dump >/dev/null && command -v
     ok "pg_dump/pg_restore/psql disponibles en el contenedor app."
 else
     warn "pg_dump/pg_restore/psql NO se encontraron en el contenedor app. El backup/restore de RUC fallará."
-    warn "Verifique que docker/php/Dockerfile instale postgresql16-client y reconstruya con: docker compose build app queue scheduler"
+    warn "Verifique que docker/php/Dockerfile copie psql/pg_dump/pg_restore desde postgres:16-alpine y reconstruya con: docker compose build app queue scheduler"
 fi
 
 # El formato .rucbackup comprime cada lote con zstd y usa la extensión zip de

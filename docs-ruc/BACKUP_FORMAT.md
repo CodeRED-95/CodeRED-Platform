@@ -245,7 +245,7 @@ troceado ni reanudable y no debe usarse como formato por defecto.
 |---|---|
 | binario `zstd` | `docker/php/Dockerfile` (declarado explícitamente) |
 | extensión PHP `zip` | `docker/php/Dockerfile` (`docker-php-ext-install zip`) |
-| `psql` | `postgresql16-client` |
+| `psql` | `docker/php/Dockerfile` (copiado de `postgres:16-alpine`) |
 | extensión `pg_trgm` | migración `enable_postgres_search_extensions` |
 
 `update.sh` comprueba `zstd` y la extensión `zip` en cada despliegue, y avisa si

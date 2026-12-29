@@ -6,6 +6,14 @@ El formato se basa en [Mantener un Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## [4.34.1] - 2026-12-28
+
+### Corregido
+
+- La imagen PHP y la de RUC Tools vuelven a construirse: Alpine retiró `postgresql16-client`, así que `psql`, `pg_dump` y `pg_restore` 16 se copian de la imagen oficial `postgres:16-alpine`.
+
+---
+
 ## [4.34.0] - 2026-12-28
 
 ### Añadido
