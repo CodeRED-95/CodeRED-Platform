@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 - 2026-12-28
+
+- La extensión pasa a llamarse **Recordatorios de Shalom** (antes Claves Shalom). La carpeta y el paquete conservan su nombre.
+- Aviso de datos dentro de la extensión: no lee ni guarda ninguna clave hasta aceptarlo. Al actualizar también hay que aceptarlo; mientras tanto el icono muestra `!`.
+- Las claves pendientes, el token y los datos de la cuenta se guardan cifrados (AES-256-GCM) en el navegador.
+- Icono de 128×128, como pide Chrome Web Store.
+
 ## 0.4.0 - 2026-12-28
 
 - Al sincronizar, borra del navegador las claves que Platform confirma haber guardado. Si falla, se conservan.

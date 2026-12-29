@@ -8,14 +8,14 @@ const accept = (_count, body) => ({ status: 200, body: { success: true, data: { 
 
 function load(respond = accept) {
     const alarms = [];
+    const badges = [];
     const listeners = {};
-    const storage = {};
+    const storage = { consentVersion: 1 };
     const requests = [];
     let listener;
     const event = { addListener() {} };
     const sandbox = {
-        console, URLSearchParams, Intl, Date, setTimeout,
-        crypto: { randomUUID: () => '550e8400-e29b-41d4-a716-446655440000' },
+        console, URLSearchParams, Intl, Date, setTimeout, TextEncoder, TextDecoder, Uint8Array, btoa, atob, crypto,
         importScripts() {},
         async fetch(url, options) {
             requests.push({ url, options, body: options.body ? JSON.parse(options.body) : null });
@@ -26,8 +26,9 @@ function load(respond = accept) {
             runtime: {
                 getManifest: () => ({ version: '0.1.0' }),
                 onMessage: { addListener: (fn) => { listener = fn; } },
-                onInstalled: event, onStartup: event,
+                onInstalled: { addListener: (fn) => { listeners.installed = fn; } }, onStartup: event,
             },
+            action: { setBadgeText: async ({ text }) => { badges.push(text); } },
             alarms: { create: async (name, options) => { alarms.push({ name, ...options }); }, onAlarm: { addListener: (fn) => { listeners.alarm = fn; } } },
             storage: {
                 local: {
@@ -39,9 +40,13 @@ function load(respond = accept) {
         },
     };
     vm.createContext(sandbox);
-    for (const file of ['rules.js', 'store.js', 'sync.js', 'background.js']) vm.runInContext(readFileSync(file, 'utf8'), sandbox);
+    for (const file of ['vault.js', 'rules.js', 'store.js', 'sync.js', 'background.js']) vm.runInContext(readFileSync(file, 'utf8'), sandbox);
+    // IndexedDB no existe en Node: aquí solo se sustituye dónde vive la clave.
+    const key = crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    sandbox.ShalomClavesVault.loadKey = () => key;
+    const history = async () => structuredClone(await sandbox.ShalomClavesStore.getHistory()); // objetos de este contexto
     const send = (request) => new Promise((resolve) => listener(request, {}, resolve));
-    return { storage, requests, send, alarms, listeners, rules: sandbox.ShalomClavesRules, store: sandbox.ShalomClavesStore, sync: sandbox.ShalomClavesSync };
+    return { storage, requests, send, alarms, listeners, badges, history, rules: sandbox.ShalomClavesRules, store: sandbox.ShalomClavesStore, sync: sandbox.ShalomClavesSync };
 }
 
 const record = (id, extra = {}) => ({ id, clave: '2580', order: '12345678', document: '00000001', timestamp: '2026-12-28T20:15:00.123Z', synced: false, ...extra });
@@ -70,7 +75,7 @@ test('sincroniza clave, orden y hora, y limpia el historial', async () => {
         { field: 'Clave OS 12345678 Dest. 00000001', value: '2580', timestamp: '2026-12-28T20:15:00Z', record_id: 'a' },
         { field: 'Clave', value: '2580', timestamp: '2026-12-28T20:15:00Z', record_id: 'b' },
     ]);
-    assert.equal(app.storage.claveHistory.length, 0);
+    assert.equal((await app.history()).length, 0);
 
     await app.send({ action: 'manualSync' });
     assert.equal(app.requests.length, 1, 'no reenvía lo ya sincronizado');
@@ -81,7 +86,7 @@ test('un fallo del servidor deja la clave pendiente y mantiene la sesión', asyn
     app.storage.syncToken = 'token-de-prueba';
     await app.send({ action: 'saveClave', record: record('a') });
     assert.equal((await app.send({ action: 'manualSync' })).result.ok, false);
-    assert.equal(app.storage.claveHistory[0].synced, false);
+    assert.equal((await app.history())[0].synced, false);
     assert.equal(app.storage.syncToken, 'token-de-prueba');
 });
 
@@ -91,7 +96,7 @@ test('una sesión revocada se cierra sin borrar claves', async () => {
     await app.send({ action: 'saveClave', record: record('a') });
     assert.equal((await app.send({ action: 'manualSync' })).result.reason, 'session-revoked');
     assert.equal('syncToken' in app.storage, false);
-    assert.equal(app.storage.claveHistory.length, 1);
+    assert.equal((await app.history()).length, 1);
 });
 
 test('una clave guardada durante la sincronización no se borra', async () => {
@@ -103,13 +108,18 @@ test('una clave guardada durante la sincronización no se borra', async () => {
     app.storage.syncToken = 'token-de-prueba';
     await app.send({ action: 'saveClave', record: record('a') });
     await app.send({ action: 'manualSync' });
-    assert.deepEqual(app.storage.claveHistory.map(({ id }) => id), ['b']);
+    assert.deepEqual((await app.history()).map(({ id }) => id), ['b']);
 });
 
-test('el inicio de sesión no guarda la contraseña', async () => {
+test('el inicio de sesión no guarda la contraseña y deja cifrados el token y la cuenta', async () => {
     const app = load(() => ({ status: 200, body: { data: { sync_token: 'token-de-prueba', user: { name: 'Prueba' } } } }));
     assert.equal((await app.sync.login({ email: 'prueba@example.test', password: 'no-guardar' })).ok, true);
-    assert.equal(JSON.stringify(app.storage).includes('no-guardar'), false);
+    const stored = JSON.stringify(app.storage);
+    for (const secret of ['no-guardar', 'token-de-prueba', 'Prueba']) assert.equal(stored.includes(secret), false, secret);
+    await app.sync.syncNow();
+    await app.send({ action: 'saveClave', record: record('a') });
+    await app.sync.syncNow();
+    assert.equal(app.requests.at(-1).options.headers.Authorization, 'Bearer token-de-prueba');
 });
 
 test('busca por orden, documento y fecha, la más reciente primero', () => {
@@ -130,7 +140,7 @@ test('sin confirmación completa del servidor no borra nada', async () => {
         await app.send({ action: 'saveClave', record: record('a') });
         await app.send({ action: 'saveClave', record: record('b') });
         assert.equal((await app.send({ action: 'manualSync' })).result.reason, 'unconfirmed');
-        assert.equal(app.storage.claveHistory.length, 2);
+        assert.equal((await app.history()).length, 2);
     }
 });
 
@@ -138,7 +148,7 @@ test('limpia también lo que una versión anterior ya sincronizó, sin reenviarl
     const app = load();
     Object.assign(app.storage, { syncToken: 'token-de-prueba', claveHistory: [record('vieja', { synced: true })] });
     assert.equal((await app.send({ action: 'manualSync' })).result.ok, true);
-    assert.deepEqual([app.requests.length, app.storage.claveHistory.length], [0, 0]);
+    assert.deepEqual([app.requests.length, (await app.history()).length], [0, 0]);
 });
 
 test('la alarma es diaria a las 08:00 de Lima', async () => {
@@ -155,9 +165,9 @@ test('a las 08:00 sincroniza y limpia una vez al día; antes no', async () => {
     Object.assign(app.storage, { syncToken: 'token-de-prueba', claveHistory: [record('a')] });
     const run = (now) => app.sync.runAutomaticSyncIfNeeded({ now: new Date(now) });
     assert.equal((await run('2026-12-28T12:59:00Z')).reason, 'before-window');
-    assert.equal(app.storage.claveHistory.length, 1);
+    assert.equal((await app.history()).length, 1);
     assert.equal((await run('2026-12-28T13:00:00Z')).synced, 1);
-    assert.equal(app.storage.claveHistory.length, 0);
+    assert.equal((await app.history()).length, 0);
     assert.equal((await run('2026-12-28T15:00:00Z')).reason, 'already-done');
     assert.equal((await run('2026-12-29T13:00:00Z')).ok, true);
 });
@@ -171,6 +181,27 @@ test('si la sincronización automática falla, conserva las claves y reintenta',
     app.listeners.alarm({ name: app.sync.DAILY_SYNC_ALARM_NAME });
     await app.send({ action: 'checkAutomaticSync' });
     assert.equal(app.alarms.at(-1).delayInMinutes, 30);
-    assert.equal(app.storage.claveHistory.length, 1);
+    assert.equal((await app.history()).length, 1);
     assert.equal('lastAutomaticSyncDate' in app.storage, false);
+});
+
+test('las claves pendientes quedan cifradas, también las que guardó una versión anterior', async () => {
+    const app = load();
+    app.storage.claveHistory = [record('antigua')];
+    app.listeners.installed();
+    await app.send({ action: 'saveClave', record: record('nueva', { clave: '9042' }) });
+    const stored = JSON.stringify(app.storage.claveHistory);
+    for (const secret of ['2580', '9042', '12345678', '00000001']) assert.equal(stored.includes(secret), false, secret);
+    assert.deepEqual((await app.history()).map(({ id, clave }) => [id, clave]), [['antigua', '2580'], ['nueva', '9042']]);
+});
+
+test('sin aceptar el aviso no sincroniza sola y el icono avisa; al aceptar se quita', async () => {
+    const app = load();
+    delete app.storage.consentVersion;
+    app.storage.syncToken = 'token-de-prueba';
+    app.listeners.installed();
+    assert.equal((await app.send({ action: 'checkAutomaticSync' })).result.reason, 'no-consent');
+    assert.equal(app.requests.length, 0);
+    await app.send({ action: 'acceptConsent' });
+    assert.deepEqual([app.badges[0], app.badges.at(-1), await app.sync.hasConsent()], ['!', '', true]);
 });

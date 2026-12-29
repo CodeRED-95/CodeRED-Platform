@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Public\BuscadorShalomLegalController;
 use App\Http\Controllers\Public\PublicTokenRequestController;
+use App\Http\Controllers\Public\RecordatoriosShalomLegalController;
 use App\Http\Controllers\Public\ShalomRecordarLegalController;
 use App\Http\Middleware\EnsureApiDocumentationAccess;
 use App\Livewire\Account\ChangePassword;
@@ -62,6 +63,10 @@ Route::get('/support/buscador-shalom', [BuscadorShalomLegalController::class, 's
 // Chrome Web Store exige que la URL de privacidad responda 200 sin autenticacion.
 Route::get('/privacy/registro-actividad-shalom', [ShalomRecordarLegalController::class, 'privacy'])->name('public.registro-actividad-shalom.privacy');
 Route::get('/support/registro-actividad-shalom', [ShalomRecordarLegalController::class, 'support'])->name('public.registro-actividad-shalom.support');
+
+// Paginas legales publicas de la extension "Recordatorios de Shalom" (packages/shalom-claves-extension).
+Route::get('/privacy/recordatorios-de-shalom', [RecordatoriosShalomLegalController::class, 'privacy'])->name('public.recordatorios-de-shalom.privacy');
+Route::get('/support/recordatorios-de-shalom', [RecordatoriosShalomLegalController::class, 'support'])->name('public.recordatorios-de-shalom.support');
 
 Route::get('/solicitar-token', [PublicTokenRequestController::class, 'create'])->middleware('throttle:public-token-request-form')->name('public.token-requests.create');
 Route::post('/solicitar-token', [PublicTokenRequestController::class, 'store'])->middleware('throttle:public-token-requests')->name('public.token-requests.store');

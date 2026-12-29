@@ -1,4 +1,4 @@
-importScripts('store.js', 'sync.js');
+importScripts('vault.js', 'store.js', 'sync.js');
 
 let syncInFlight = null;
 
@@ -24,6 +24,10 @@ function checkAutomaticSync(source) {
 const handlers = {
     saveClave: (request) => ShalomClavesStore.addClave(request.record),
     manualSync,
+    acceptConsent: async () => {
+        await ShalomClavesSync.giveConsent();
+        await showConsentBadge();
+    },
     checkAutomaticSync: () => checkAutomaticSync('popup'),
 };
 
@@ -37,8 +41,22 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
     return true;
 });
 
-chrome.runtime.onInstalled.addListener(() => { checkAutomaticSync('installed').catch(() => {}); });
-chrome.runtime.onStartup.addListener(() => { checkAutomaticSync('startup').catch(() => {}); });
+/** Sin el aviso aceptado no se guarda nada: la marca en el icono lo recuerda. */
+async function showConsentBadge() {
+    await chrome.action.setBadgeText({ text: await ShalomClavesSync.hasConsent() ? '' : '!' });
+}
+
+function start(source) {
+    showConsentBadge().catch(() => {});
+    checkAutomaticSync(source).catch(() => {});
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+    // Cifra lo que una versión anterior dejó sin cifrar.
+    ShalomClavesStore.clearSynced().catch(() => {});
+    start('installed');
+});
+chrome.runtime.onStartup.addListener(() => start('startup'));
 chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm?.name === ShalomClavesSync.DAILY_SYNC_ALARM_NAME) checkAutomaticSync('alarm').catch(() => {});
 });

@@ -6,6 +6,10 @@
 const PAGE_PATH = '/service-order/print-preview';
 const REPEAT_MS = 60000; // reenviar la misma clave seguida (doble clic o reintento) no la duplica
 let last = { key: '', at: 0 };
+let allowed = false; // hasta aceptar el aviso del popup no se lee ninguna clave
+
+chrome.storage.local.get(['consentVersion']).then(({ consentVersion }) => { allowed ||= Boolean(consentVersion); }, () => {});
+chrome.storage.onChanged.addListener(({ consentVersion }) => { if (consentVersion) allowed = Boolean(consentVersion.newValue); });
 
 function readClaves(form) {
     const boxes = [...form.querySelectorAll('input.ui-otp__input')];
@@ -31,6 +35,7 @@ function readServiceOrder() {
 }
 
 function handleSubmit(event) {
+    if (!allowed) return;
     // Shalom cambia de pantalla sin recargar: la ruta se comprueba en cada envío.
     if (location.pathname.replace(/\/$/, '') !== PAGE_PATH) return;
     const claves = readClaves(event.target);

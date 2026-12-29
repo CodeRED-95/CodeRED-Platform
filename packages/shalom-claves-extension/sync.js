@@ -10,6 +10,8 @@ const INSTALLATION_STORAGE_KEY = 'installationUuid';
 const SYNC_TOKEN_STORAGE_KEY = 'syncToken';
 const USER_STORAGE_KEY = 'syncUser';
 const META_STORAGE_KEY = 'syncMeta';
+const CONSENT_STORAGE_KEY = 'consentVersion';
+const CONSENT_VERSION = 1; // subirlo obliga a aceptar de nuevo si cambia qué se guarda o para qué
 const AUTO_SYNC_DATE_STORAGE_KEY = 'lastAutomaticSyncDate';
 const AUTO_SYNC_AT_STORAGE_KEY = 'lastAutomaticSyncAt';
 const DAILY_SYNC_ALARM_NAME = 'shalom-claves-daily-sync';
@@ -175,6 +177,15 @@ async function setStored(values) {
     await chrome.storage.local.set(values);
 }
 
+async function hasConsent() {
+    return (await getStored([CONSENT_STORAGE_KEY]))[CONSENT_STORAGE_KEY] === CONSENT_VERSION;
+}
+
+/** content.js no lee ninguna clave hasta que esto queda guardado. */
+async function giveConsent() {
+    await setStored({ [CONSENT_STORAGE_KEY]: CONSENT_VERSION });
+}
+
 async function getInstallationUuid() {
     const local = await getStored([INSTALLATION_STORAGE_KEY]);
     let installationUuid = safeText(local[INSTALLATION_STORAGE_KEY]);
@@ -195,9 +206,9 @@ async function getSyncContext() {
     return {
         installation_uuid: installationUuid,
         extension_version: EXTENSION_VERSION,
-        user: meta[USER_STORAGE_KEY] ?? null,
+        user: (await ShalomClavesVault.open(meta[USER_STORAGE_KEY])) ?? null,
         meta: meta[META_STORAGE_KEY] ?? {},
-        token: safeText(meta[SYNC_TOKEN_STORAGE_KEY]),
+        token: safeText(await ShalomClavesVault.open(meta[SYNC_TOKEN_STORAGE_KEY])),
     };
 }
 
@@ -352,8 +363,8 @@ async function login({ email, password }) {
 
     // La contraseña no se guarda en ningún punto: solo viaja en esta petición.
     await setStored({
-        [SYNC_TOKEN_STORAGE_KEY]: token,
-        [USER_STORAGE_KEY]: user,
+        [SYNC_TOKEN_STORAGE_KEY]: await ShalomClavesVault.seal(token),
+        [USER_STORAGE_KEY]: await ShalomClavesVault.seal(user),
         [META_STORAGE_KEY]: {
             ...(syncContext.meta ?? {}),
             lastLoginAt: new Date().toISOString(),
@@ -425,7 +436,7 @@ async function getSessionState() {
         const serverUser = status.json?.data?.user ?? null;
         if (serverUser) {
             // La copia local puede quedarse vieja; manda el servidor.
-            await setStored({ [USER_STORAGE_KEY]: serverUser });
+            await setStored({ [USER_STORAGE_KEY]: await ShalomClavesVault.seal(serverUser) });
         }
 
         return {
@@ -526,6 +537,10 @@ async function scheduleAutomaticSyncRetry() {
 }
 
 async function runAutomaticSyncIfNeeded({ now = new Date(), source = 'unknown' } = {}) {
+    if (!await hasConsent()) {
+        return { ok: true, skipped: true, reason: 'no-consent', message: 'Falta aceptar el aviso de datos.' };
+    }
+
     const syncContext = await getSyncContext();
     const automaticSyncState = await getAutomaticSyncState(now);
 
@@ -569,6 +584,8 @@ globalThis.ShalomClavesSync = {
     runAutomaticSyncIfNeeded,
     formatLimaDate,
     toServerRecord,
+    hasConsent,
+    giveConsent,
     PLATFORM_ACCOUNT_URL,
     PLATFORM_CLAVES_URL,
     DAILY_SYNC_ALARM_NAME,

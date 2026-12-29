@@ -7,14 +7,15 @@ let writes = Promise.resolve();
 
 async function getHistory() {
     const stored = await chrome.storage.local.get([HISTORY_KEY]);
-    return Array.isArray(stored[HISTORY_KEY]) ? stored[HISTORY_KEY] : [];
+    const records = await ShalomClavesVault.open(stored[HISTORY_KEY]);
+    return Array.isArray(records) ? records : [];
 }
 
 /** Escrituras en serie: una captura durante una sincronización no se pierde. */
 function updateHistory(change) {
     const run = writes.then(async () => {
         const next = change(await getHistory());
-        await chrome.storage.local.set({ [HISTORY_KEY]: next });
+        await chrome.storage.local.set({ [HISTORY_KEY]: await ShalomClavesVault.seal(next) });
     });
     writes = run.catch(() => {});
     return run;

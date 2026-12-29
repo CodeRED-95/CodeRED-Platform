@@ -5,9 +5,10 @@ import vm from 'node:vm';
 
 const ORDER = { number: 12345678, receiver: { document: '00000001' } };
 
-function load({ pathname = '/service-order/print-preview', serviceOrder = ORDER } = {}) {
+function load({ pathname = '/service-order/print-preview', serviceOrder = ORDER, consent = 1 } = {}) {
     const sent = [];
     const page = { serviceOrder };
+    let changed;
     const target = new EventTarget();
     target.querySelector = () => ({
         __vue_app__: { config: { globalProperties: { $pinia: { state: { value: { 'service-order': page } } } } } },
@@ -17,7 +18,13 @@ function load({ pathname = '/service-order/print-preview', serviceOrder = ORDER 
         location: { pathname },
         crypto: { randomUUID: () => `id-${sent.length}` },
         document: target,
-        chrome: { runtime: { sendMessage: (message) => sent.push(message.record) } },
+        chrome: {
+            storage: {
+                local: { get: () => ({ then: (resolve) => resolve({ consentVersion: consent }) }) },
+                onChanged: { addListener: (fn) => { changed = fn; } },
+            },
+            runtime: { sendMessage: (message) => sent.push(message.record) },
+        },
     };
     vm.createContext(sandbox);
     for (const file of ['page.js', 'rules.js', 'content.js']) vm.runInContext(readFileSync(file, 'utf8'), sandbox);
@@ -26,7 +33,7 @@ function load({ pathname = '/service-order/print-preview', serviceOrder = ORDER 
         Object.defineProperty(event, 'target', { value: { querySelectorAll: () => [...digits].map((value) => ({ value })) } });
         target.dispatchEvent(event);
     };
-    return { sent, send, page };
+    return { sent, send, page, accept: () => changed({ consentVersion: { newValue: 1 } }) };
 }
 
 test('guarda la clave con orden, documento del destinatario y hora', () => {
@@ -64,4 +71,13 @@ test('no captura en otras pantallas de Shalom', () => {
     const { sent, send } = load({ pathname: '/service-order/items' });
     send('25802580');
     assert.equal(sent.length, 0);
+});
+
+test('no guarda nada hasta aceptar el aviso, y después sí sin recargar', () => {
+    const { sent, send, accept } = load({ consent: null });
+    send('25802580');
+    assert.equal(sent.length, 0);
+    accept();
+    send('25802580');
+    assert.equal(sent.length, 1);
 });

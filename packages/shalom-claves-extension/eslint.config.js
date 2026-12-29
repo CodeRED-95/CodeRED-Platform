@@ -1,7 +1,7 @@
 import js from '@eslint/js';
 import globals from 'globals';
 
-const shared = { ShalomClavesRules: 'readonly', ShalomClavesStore: 'readonly', ShalomClavesSync: 'readonly' };
+const shared = { ShalomClavesRules: 'readonly', ShalomClavesStore: 'readonly', ShalomClavesSync: 'readonly', ShalomClavesVault: 'readonly' };
 
 export default [
     { ignores: ['dist/**', 'release/**', 'node_modules/**'] },

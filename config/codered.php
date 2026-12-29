@@ -16,4 +16,5 @@ return [
     // separado, asi que lleva su propia fecha: reutilizar la de Buscador Shalom
     // fecharia el documento antes de que existiera.
     'registro_actividad_privacy_updated_at' => env('CODERED_REGISTRO_ACTIVIDAD_PRIVACY_UPDATED_AT', '2026-08-27'),
+    'recordatorios_shalom_privacy_updated_at' => env('CODERED_RECORDATORIOS_SHALOM_PRIVACY_UPDATED_AT', '2026-12-28'),
 ];

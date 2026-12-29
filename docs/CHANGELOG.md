@@ -4,6 +4,7 @@
 
 ### Added
 
+- Páginas públicas de privacidad y soporte de Recordatorios de Shalom (`/privacy/recordatorios-de-shalom`, `/support/recordatorios-de-shalom`).
 - Extensión privada `shalom-claves-extension` 0.3.0: guarda la clave de cada paquete con su orden, el
   documento del destinatario y la hora, y la sincroniza con Platform.
 - Vista **Claves de paquetes** (`/admin/shalom-recordar/registros`), con acceso propio en el menú (Agencias) y

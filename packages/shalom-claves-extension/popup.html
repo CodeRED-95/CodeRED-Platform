@@ -62,7 +62,7 @@
         .legal-links a { color: var(--muted); text-decoration: none; }
         .legal-links a:hover { text-decoration: underline; }
         .legal-links span { color: var(--muted); margin: 0 4px; }
-        .hidden { display: none; }
+        .hidden { display: none !important; } /* gana a .avatar */
         .pill {
             display: inline-flex; align-items: center; gap: 6px;
             border-radius: 999px; padding: 3px 9px; font-size: 11px;
@@ -130,7 +130,7 @@
 </head>
 <body>
     <div class="header">
-        <h3>Claves Shalom</h3>
+        <h3>Recordatorios de Shalom</h3>
         <div class="avatar-wrap">
             <button id="btnAvatar" class="avatar hidden" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Menú de cuenta">?</button>
             <div id="accountMenu" class="menu hidden" role="menu" aria-labelledby="btnAvatar">
@@ -146,12 +146,30 @@
             </div>
         </div>
     </div>
-    <p id="tagline" class="muted" style="margin:6px 0 0;">Inicia sesión con tu cuenta de CodeRED Platform. No se guarda tu contraseña.</p>
+    <p id="tagline" class="muted" style="margin:6px 0 0;"></p>
 
     <!-- Estado inicial mientras se valida la sesión guardada: evita el parpadeo
          del formulario de login para quien ya tiene sesión. -->
     <div id="loadingView" class="card">
         <p class="muted" style="margin:0;">Cargando sesión...</p>
+    </div>
+
+    <div id="consentView" class="card hidden">
+        <p style="margin:0 0 6px;font-weight:700;">Antes de empezar: qué guarda esta extensión</p>
+        <p style="margin:0 0 6px;">Cuando confirmas la clave de un paquete en Shalom (<b>sysnewos.shalomcontrol.com</b>), guarda:</p>
+        <ul style="margin:0 0 6px;padding-left:18px;">
+            <li>la clave de 4 dígitos</li>
+            <li>el número de orden</li>
+            <li>el documento del destinatario (DNI u otro)</li>
+            <li>el día y la hora</li>
+        </ul>
+        <p style="margin:0 0 6px;">Sirve para que tu agencia pueda consultar la clave si la olvida. Se envía a tu cuenta de <b>CodeRED Platform</b> cada día a las 8:00 y al pulsar Sincronizar, y entonces se borra de este navegador. También se envían tu correo y contraseña al iniciar sesión (la contraseña no se guarda), y un identificador de instalación.</p>
+        <p style="margin:0;">No se vende ni se usa para publicidad. <a href="https://platform.codered.lat/privacy/recordatorios-de-shalom" target="_blank" rel="noreferrer" style="color:#93c5fd;">Política de privacidad</a></p>
+        <div class="row">
+            <button id="btnAccept" type="button">Acepto</button>
+            <button id="btnDecline" class="secondary" type="button">Ahora no</button>
+        </div>
+        <p class="muted" style="margin:8px 0 0;">Si no aceptas, la extensión no lee ni guarda nada.</p>
     </div>
 
     <div id="loginView" class="card hidden">
@@ -192,6 +210,7 @@
     </div>
 
     <p id="status"></p>
+    <script src="vault.js"></script>
     <script src="store.js"></script>
     <script src="sync.js"></script>
     <script src="popup.js"></script>

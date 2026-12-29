@@ -117,9 +117,10 @@ function toggleMenu() {
     avatarBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
 }
 
-/** Solo se muestra una vista a la vez: cargando, login o sesión. */
+/** Solo se muestra una vista a la vez: cargando, aviso, login o sesión. */
 function showView(name) {
     loadingView.classList.toggle('hidden', name !== 'loading');
+    el('consentView').classList.toggle('hidden', name !== 'consent');
     loginView.classList.toggle('hidden', name !== 'login');
     sessionView.classList.toggle('hidden', name !== 'session');
 
@@ -178,6 +179,12 @@ async function refreshState({ silent = false } = {}) {
     }
 
     try {
+        if (!await globalThis.ShalomClavesSync.hasConsent()) {
+            showView('consent');
+            setStatus('');
+            return null;
+        }
+
         const state = await globalThis.ShalomClavesSync.getSessionState();
 
         if (state.authenticated) {
@@ -272,6 +279,13 @@ el('btnLogin').addEventListener('click', async () => {
         }
     });
 });
+
+el('btnAccept').addEventListener('click', () => withButton(el('btnAccept'), 'Guardando...', async () => {
+    const response = await sendMessage({ action: 'acceptConsent' }).catch(() => null);
+    if (response?.ok) await refreshState();
+    else setStatus('No se pudo guardar tu respuesta. Inténtalo de nuevo.', 'error');
+}));
+el('btnDecline').addEventListener('click', () => window.close());
 
 el('btnSync').addEventListener('click', () => doSync(el('btnSync')));
 el('btnRefresh').addEventListener('click', () => refreshState());
