@@ -9,6 +9,7 @@ use App\Models\ApiTokenRequest;
 use App\Services\ApiTokens\OtpService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use RuntimeException;
 
 /**
@@ -53,6 +54,14 @@ class CreateOtpTokenAction
             throw new RuntimeException($this->mensajeSinCorreo($request));
         }
 
+        // Cada código nuevo reinicia los intentos: sin este tope, pedir códigos
+        // sin fin permitiría adivinar uno y llenar el buzón de otra persona.
+        $limitKey = 'token-request-otp:'.$request->getKey();
+        $maxSends = max(0, (int) config('token-requests.otp.max_resends', 3)) + 1;
+        if (! RateLimiter::attempt($limitKey, $maxSends, static fn (): bool => true, 3600)) {
+            throw new RuntimeException('Ya se enviaron varios códigos para esta solicitud. Espera una hora y vuelve a intentarlo.');
+        }
+
         $otp = $this->otpService->generate($request, $ip, $userAgent);
 
         // El envio estaba comentado con un TODO: se generaba el codigo, se
@@ -71,7 +80,7 @@ class CreateOtpTokenAction
         return [
             'email_masked' => self::maskEmail($email),
             'expires_in_minutes' => (int) config('token-requests.otp.expires_in_minutes', 10),
-            'resends_remaining' => $otp->getRemainingResends(),
+            'resends_remaining' => RateLimiter::remaining($limitKey, $maxSends),
             'message' => 'Codigo enviado a '.self::maskEmail($email).'. Revisa tu correo electronico.',
         ];
     }

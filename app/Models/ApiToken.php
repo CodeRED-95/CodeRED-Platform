@@ -22,6 +22,17 @@ class ApiToken extends PersonalAccessToken
         return ['abilities' => 'json', 'last_used_at' => 'datetime', 'expires_at' => 'datetime', 'revoked_at' => 'datetime'];
     }
 
+    /**
+     * Sanctum acepta el token con y sin el prefijo `id|`. La revocación se
+     * comprueba aquí para que valga en ambos formatos.
+     */
+    public static function findToken($token): ?static
+    {
+        $found = parent::findToken($token);
+
+        return $found instanceof static && $found->revoked_at === null ? $found : null;
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by')->withTrashed();

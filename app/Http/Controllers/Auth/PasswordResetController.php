@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Models\User;
+use App\Services\Auth\ClientSessionManager;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Hash;
@@ -35,7 +36,7 @@ class PasswordResetController extends Controller
         return view('auth.reset-password', compact('token', 'email'))->with('pageTitle', 'Restablecer contraseña');
     }
 
-    public function reset(ResetPasswordRequest $request): RedirectResponse
+    public function reset(ResetPasswordRequest $request, ClientSessionManager $sessions): RedirectResponse
     {
         $data = $request->validated();
         $status = Password::reset(
@@ -45,11 +46,12 @@ class PasswordResetController extends Controller
                 'password_confirmation' => $data['password_confirmation'],
                 'token' => $data['token'],
             ],
-            function (User $user, string $password): void {
+            function (User $user, string $password) use ($request, $sessions): void {
                 $user->forceFill([
                     'password' => Hash::make($password),
                     'remember_token' => Str::random(60),
                 ])->save();
+                $sessions->revokeAfterPasswordChange($user, $user, $request);
                 event(new PasswordReset($user));
             },
         );

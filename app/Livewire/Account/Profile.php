@@ -4,6 +4,7 @@ namespace App\Livewire\Account;
 
 use App\Models\ClientSession;
 use App\Models\User;
+use App\Services\Auth\ClientSessionManager;
 use App\Services\Auth\EmailVerificationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -69,7 +70,7 @@ class Profile extends Component
             : 'Tu perfil fue actualizado correctamente.');
     }
 
-    public function updatePassword(): void
+    public function updatePassword(ClientSessionManager $sessions): void
     {
         $validated = $this->validate([
             'current_password' => ['required', 'current_password'],
@@ -85,6 +86,7 @@ class Profile extends Component
             'password' => Hash::make($validated['password']),
             'must_change_password' => false,
         ])->save();
+        $sessions->revokeAfterPasswordChange($this->user(), $this->user(), request());
         $this->reset(['current_password', 'password', 'password_confirmation']);
         $this->dispatch('toast', type: 'success', message: 'Tu contraseña fue actualizada correctamente.');
     }

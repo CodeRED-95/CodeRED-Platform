@@ -8,6 +8,7 @@ use App\Actions\ApiTokenRequests\VerifyOtpTokenAction;
 use App\Exceptions\OtpExpiredException;
 use App\Exceptions\OtpMaxAttemptsExceededException;
 use App\Exceptions\OtpMaxResendsExceededException;
+use App\Exceptions\OtpNotValidatedException;
 use App\Exceptions\TokenAlreadyRevealedException;
 use App\Models\ApiTokenRequest;
 use App\Models\ApiTokenRequestEvent;
@@ -53,7 +54,15 @@ class TokenRequestManager extends Component
     public bool $confirmingReveal = false;
 
     // FASE 2: Nuevas propiedades para flujo de OTP
+    #[Locked]
     public string $currentStep = 'status_check'; // status_check, otp_pending, token_ready
+
+    /** Solicitud cuyo código se verificó en esta misma página. */
+    #[Locked]
+    public ?int $otpVerifiedRequestId = null;
+
+    #[Locked]
+    public ?string $emailMasked = null;
 
     public string $otpCode = '';
 
@@ -172,6 +181,7 @@ class TokenRequestManager extends Component
             $this->currentStep = 'otp_pending';
             $this->otpStatus = 'pending';
             $this->otpAttemptsRemaining = 5;
+            $this->emailMasked = $result['email_masked'];
             $this->otpResendsRemaining = $result['resends_remaining'];
             $this->otpExpiresAt = now()->addMinutes(10)->toIso8601String();
             $this->otpErrorMessage = null;
@@ -201,7 +211,9 @@ class TokenRequestManager extends Component
             );
 
             if ($result['success']) {
+                $this->otpVerifiedRequestId = $this->foundRequest->id;
                 $this->currentStep = 'token_ready';
+                $this->confirmingReveal = true;
                 $this->otpStatus = 'verified';
                 $this->otpErrorMessage = null;
                 $this->otpCode = '';
@@ -232,7 +244,7 @@ class TokenRequestManager extends Component
         }
 
         // Si no tiene OTP validado, pedir que lo haga primero
-        if (! $this->foundRequest->hasOtpBeenValidated() && $this->currentStep !== 'token_ready') {
+        if (! $this->otpVerifiedHere()) {
             $this->requestOtp(new CreateOtpTokenAction(
                 new OtpService
             ));
@@ -256,6 +268,10 @@ class TokenRequestManager extends Component
         $this->revealedToken = null;
 
         try {
+            if (! $this->otpVerifiedHere()) {
+                throw new OtpNotValidatedException;
+            }
+
             $plainToken = $action->execute(
                 $this->foundRequest,
                 request()->ip(),
@@ -273,7 +289,7 @@ class TokenRequestManager extends Component
                 request()->userAgent(),
             );
 
-        } catch (TokenAlreadyRevealedException $e) {
+        } catch (TokenAlreadyRevealedException|OtpNotValidatedException $e) {
             $this->errorMessage = $e->getMessage();
         } catch (\Throwable $e) {
             logger()->error('Error revealing token for public request', [
@@ -286,8 +302,20 @@ class TokenRequestManager extends Component
         $this->confirmingReveal = false;
     }
 
+    private function otpVerifiedHere(): bool
+    {
+        return $this->foundRequest !== null
+            && $this->otpVerifiedRequestId === $this->foundRequest->id
+            && $this->foundRequest->hasOtpBeenValidated();
+    }
+
     private function resetStatusFields(): void
     {
+        $this->currentStep = 'status_check';
+        $this->otpVerifiedRequestId = null;
+        $this->emailMasked = null;
+        $this->otpCode = '';
+        $this->otpErrorMessage = null;
         $this->foundRequest = null;
         $this->errorMessage = null;
         $this->revealedToken = null;

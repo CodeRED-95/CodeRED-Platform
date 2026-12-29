@@ -6,6 +6,7 @@ use App\Core\Audit\AuditLogger;
 use App\Models\Role;
 use App\Models\User;
 use App\Modules\Users\Services\UserSecurityService;
+use App\Services\Auth\ClientSessionManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
@@ -15,9 +16,6 @@ use Livewire\Component;
 class Form extends Component
 {
     private const ALLOWED_ROLES = ['super-admin', 'viewer', 'editor', 'store-agency-user', 'store-supervisor', 'store-admin'];
-
-    /** @var list<string> */
-    private const ACCESS_ROLES = ['acceso-platform', 'acceso-store', 'acceso-mobile', 'acceso-desktop', 'acceso-ruc', 'acceso-dni'];
 
     public ?User $managedUser = null;
 
@@ -63,12 +61,12 @@ class Form extends Component
         }
     }
 
-    public function save(UserSecurityService $security, AuditLogger $auditLogger): void
+    public function save(UserSecurityService $security, AuditLogger $auditLogger, ClientSessionManager $sessions): void
     {
         $validated = $this->validate($this->rules());
         $actor = auth()->user();
 
-        DB::transaction(function () use ($actor, $auditLogger, $security, $validated): void {
+        DB::transaction(function () use ($actor, $auditLogger, $security, $sessions, $validated): void {
             $previousRoles = $this->managedUser?->roles()->pluck('slug')->sort()->values()->all() ?? [];
             $payload = [
                 'name' => trim(preg_replace('/\s+/u', ' ', $validated['name'])),
@@ -93,12 +91,17 @@ class Form extends Component
                     $this->managedUser->password = Hash::make($validated['password']);
                 }
                 $this->managedUser->save();
+                if ($validated['password']) {
+                    $sessions->revokeAfterPasswordChange($this->managedUser, $actor instanceof User ? $actor : null, request());
+                }
             }
 
             $security->canAssignRoles($actor, $this->managedUser, $validated['roles']);
             $roleIds = Role::query()->whereIn('slug', $validated['roles'])->pluck('id')->all();
             if ($this->mode === 'edit' && $this->managedUser instanceof User) {
-                $roleIds = array_merge($roleIds, $this->managedUser->roles()->whereIn('slug', self::ACCESS_ROLES)->pluck('id')->all());
+                // Lo que este formulario no muestra tampoco lo quita: los accesos
+                // se conceden y retiran desde su propia pantalla.
+                $roleIds = array_merge($roleIds, $this->managedUser->roles()->whereNotIn('slug', self::ALLOWED_ROLES)->pluck('id')->all());
             }
             $this->managedUser->roles()->sync(array_values(array_unique($roleIds)));
 

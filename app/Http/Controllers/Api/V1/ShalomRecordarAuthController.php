@@ -25,6 +25,14 @@ class ShalomRecordarAuthController extends Controller
             ]);
         }
 
+        if ($user->requiresEmailVerification()) {
+            return response()->json([
+                'success' => false,
+                'verification_required' => true,
+                'message' => 'Debes verificar tu correo antes de iniciar sesión. Entra en CodeRED Platform para hacerlo.',
+            ], 409);
+        }
+
         $result = $service->registerInstallation($user, $request->validated(), $request);
         $installation = $result['installation'];
 

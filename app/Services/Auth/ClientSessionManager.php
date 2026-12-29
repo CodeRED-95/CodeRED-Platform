@@ -36,6 +36,9 @@ final class ClientSessionManager
 
     public const KIND_SESSION = 'session';
 
+    /** Nombre base de los tokens que emite el login móvil antiguo. */
+    public const LEGACY_MOBILE_TOKEN = 'codered-mobile';
+
     public function __construct(private readonly AuthAuditor $auditor) {}
 
     /**
@@ -209,6 +212,37 @@ final class ClientSessionManager
         }
 
         return $count;
+    }
+
+    /**
+     * Cierra lo que se abrió con la contraseña anterior: sesiones de cliente y
+     * tokens del login móvil antiguo, que no tienen sesión asociada. Los tokens
+     * de API y los de sincronización no se tocan: los gobierna su propia
+     * administración.
+     */
+    public function revokeAfterPasswordChange(User $user, ?User $actor = null, ?Request $request = null): int
+    {
+        if (! (bool) config('client_sessions.revoke_on_password_change', true)) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($user, $actor, $request): int {
+            $revoked = $this->revokeAllFor($user, null, $actor, 'password_changed');
+
+            $revoked += $user->tokens()
+                ->whereNull('created_by')
+                ->where(fn ($query) => $query
+                    ->where('name', self::LEGACY_MOBILE_TOKEN)
+                    ->orWhere('name', 'like', self::LEGACY_MOBILE_TOKEN.' - %'))
+                ->delete();
+
+            $this->auditor->record(AuthAuditor::PASSWORD_CHANGED, $actor, $request, null, [
+                'target_user_id' => $user->getKey(),
+                'sessions_revoked' => $revoked,
+            ]);
+
+            return $revoked;
+        });
     }
 
     /** ¿Esta persona puede entrar en esta aplicación ahora mismo? */

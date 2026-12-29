@@ -66,7 +66,25 @@
                 <div class="border-t border-white/10 pt-4">
                     <p class="text-sm text-emerald-300">¡Tu solicitud fue aprobada!</p>
 
-                    @if ($this->puedeRevelarAqui)
+                    @if ($this->puedeRevelarAqui && $currentStep === 'otp_pending')
+                        <form wire:submit.prevent="verifyOtp" class="mt-3 space-y-4">
+                            <p class="text-sm text-[color:var(--color-text-secondary)]">Enviamos un código de 6 dígitos a {{ $emailMasked }}. Escríbelo para ver tu token.</p>
+                            <x-ui.input
+                                wire:model.defer="otpCode"
+                                name="otpCode"
+                                label="Código de verificación"
+                                placeholder="000000"
+                                inputmode="numeric"
+                                autocomplete="one-time-code"
+                                maxlength="6"
+                                required
+                                :error="$errors->first('otpCode')" />
+                            <x-ui.button type="submit" class="w-full" wire:loading.attr="disabled" wire:target="verifyOtp">Verificar código</x-ui.button>
+                            @if ($otpResendsRemaining > 0)
+                                <x-ui.button type="button" variant="secondary" class="w-full" wire:click="requestOtp" wire:loading.attr="disabled" wire:target="requestOtp">Enviar otro código</x-ui.button>
+                            @endif
+                        </form>
+                    @elseif ($this->puedeRevelarAqui)
                         <x-ui.button wire:click="revealToken" class="mt-2 w-full">
                             Mostrar token una sola vez
                         </x-ui.button>

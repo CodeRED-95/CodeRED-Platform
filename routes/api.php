@@ -84,7 +84,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     });
     Route::prefix('shalom-recordar')->name('shalom-recordar.')->group(function (): void {
         Route::post('/auth/login', [ShalomRecordarAuthController::class, 'login'])
-            ->middleware(['throttle:shalom-recordar'])
+            ->middleware(['throttle:shalom-recordar-login'])
             ->name('auth.login');
     });
     // Autenticacion de personas en los clientes oficiales. Unico punto donde se
