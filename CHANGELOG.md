@@ -6,6 +6,16 @@ El formato se basa en [Mantener un Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## [4.34.3] - 2026-12-28
+
+### Corregido
+
+- `update.sh` vuelve a reconstruir las imágenes y los assets cuando la actualización modifica el propio script; antes, al reiniciarse, creía que no había cambios.
+- La limpieza final de `ruc_records` y la de cada restauración RUC ya no fallan por falta de memoria compartida: el `VACUUM` se ejecuta en serie.
+- `update.sh` comprueba el agente desde su contenedor y deja de avisar de una caída que no existe cuando el puerto del host es otro.
+
+---
+
 ## [4.34.1] - 2026-12-28
 
 ### Corregido

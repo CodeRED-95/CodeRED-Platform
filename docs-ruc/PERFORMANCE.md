@@ -209,7 +209,13 @@ Cache::get('ruc:records:count')  # Should be ~18.3M (or null first run)
 
 ### "No space left on device" during VACUUM
 
-**Cause**: `/dev/shm < 512MB`
+**Cause**: `/dev/shm < 512MB`, or a parallel `VACUUM`. Parallel `VACUUM` reserves
+up to `maintenance_work_mem` (512MB) in `/dev/shm`, which is the whole `shm_size`.
+`update.sh` and `RucChunkedRestoreService` run it serially; do the same by hand:
+
+```sql
+VACUUM (ANALYZE, PARALLEL 0) ruc_records;
+```
 
 **Fix**:
 ```bash
