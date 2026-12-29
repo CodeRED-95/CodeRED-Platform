@@ -511,6 +511,15 @@ else
     info "No se detectaron cambios que requieran reconstruir codered-n8n."
 fi
 
+# vendor/ vive en el host (montado en los contenedores), así que reconstruir la
+# imagen no lo actualiza. Se instala antes de levantar servicios para que
+# arranquen ya con las versiones de composer.lock.
+if [[ "$OLD_HEAD" != "$NEW_HEAD" ]] && changed '^composer\.lock$'; then
+    info "composer.lock cambió; instalando dependencias de PHP…"
+    docker compose run --rm --no-deps --entrypoint composer app install --no-interaction --prefer-dist --optimize-autoloader
+    ok "Dependencias de PHP actualizadas."
+fi
+
 step 7 "Levantando servicios"
 # Los workers se recrean aparte y despues. Antes de esta separacion, un worker
 # que no atendia SIGTERM bloqueaba el `up -d` completo y dejaba a `app` en
