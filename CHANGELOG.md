@@ -6,6 +6,14 @@ El formato se basa en [Mantener un Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## [4.34.4] - 2026-12-28
+
+### Corregido
+
+- El menú muestra **Shalom Recordar** también a quien solo puede ver sus propias sincronizaciones, y lo lleva directo a su página. No cambia lo que cada usuario puede ver.
+
+---
+
 ## [4.34.3] - 2026-12-28
 
 ### Corregido

@@ -36,7 +36,7 @@ La sincronización utiliza `auth:sanctum` con tokens individuales por instalaci�
 
 ## Panel
 
-- `/admin/shalom-recordar`
+- `/admin/shalom-recordar` (menú Shalom Recordar). Con solo `shalom-recordar.view-own`, el menú lleva directo a `/admin/shalom-recordar/users/{user}` del propio usuario
 - `/admin/shalom-recordar/registros` (menú Agencias → Claves de paquetes): todo lo sincronizado, con búsqueda por orden o documento, tipo y fecha
 - `/admin/shalom-recordar/users/{user}`: instalaciones y registros del usuario
 - `/admin/shalom-recordar/installations/{installation}`: lotes en páginas de 10 días con registros como máximo, detalle de un lote o búsqueda en toda la instalación

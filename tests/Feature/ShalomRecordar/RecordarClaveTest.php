@@ -148,6 +148,24 @@ class RecordarClaveTest extends TestCase
         Livewire::actingAs($this->user('super-admin'))->test(Index::class)->assertDontSee($link);
     }
 
+    public function test_menu_takes_each_user_to_the_recordar_page_they_can_see(): void
+    {
+        // El enlace del menú de la cuenta se llama «Mis sincronizaciones»: aquí se cuentan los del menú lateral y el móvil.
+        $links = fn (User $user, string $url): int => preg_match_all('/<a\s+href="'.preg_quote($url, '/').'"/', (string) $this->actingAs($user)->get(route('profile.show'))->assertOk()->getContent());
+        $index = route('admin.shalom-recordar.index');
+
+        $viewer = $this->user('viewer');
+        $own = route('admin.shalom-recordar.users.show', $viewer);
+        $this->assertSame(3, $links($viewer, $own));
+        $this->assertSame(0, $links($viewer, $index));
+        $this->get($own)->assertOk();
+
+        $this->assertSame(2, $links($this->user('super-admin'), $index));
+
+        $editor = $this->user('editor');
+        $this->assertSame(0, $links($editor, $index) + $links($editor, route('admin.shalom-recordar.users.show', $editor)));
+    }
+
     public function test_filters_by_order_document_type_and_lima_day(): void
     {
         $owner = $this->user('viewer');

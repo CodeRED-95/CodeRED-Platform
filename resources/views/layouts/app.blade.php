@@ -59,6 +59,15 @@
                             && ! $menuUser->hasPermission('settings.ubigeos.update')
                             && ! $menuUser->hasPermission('integrations.n8n.manage')
                             && ! $menuUser->isSuperAdmin();
+                        // Quien solo puede ver lo suyo va directo a su página; el listado es para quien ve a todos.
+                        $seesAllRecordar = $menuUser->hasPermission('shalom-recordar.view');
+                        $recordarItem = [
+                            'label' => 'Shalom Recordar',
+                            'route' => $seesAllRecordar ? 'admin.shalom-recordar.index' : 'admin.shalom-recordar.users.show',
+                            'params' => $seesAllRecordar ? [] : [$menuUser],
+                            'icon' => '◫',
+                            'can' => $seesAllRecordar || $menuUser->hasPermission('shalom-recordar.view-own'),
+                        ];
                         $navGroups = [
                             'General' => $isViewerOnly ? [] : [
                                 ['label' => 'Dashboard', 'route' => 'dashboard', 'icon' => '⌂', 'can' => $menuUser->hasPermission('dashboard.view')],
@@ -91,7 +100,7 @@
                                 ['label' => 'Tokens', 'route' => 'admin.api-tokens.index', 'icon' => '◇', 'can' => ! $isViewerOnly && $menuUser->hasPermission('api-tokens.view-any')],
                                 ['label' => 'Solicitudes de tokens', 'route' => 'admin.api-token-requests.index', 'icon' => '◇', 'can' => ! $isViewerOnly && $menuUser->hasPermission('api-token-requests.view')],
                                 ['label' => 'Solicitudes de acceso', 'route' => 'admin.permission-requests.index', 'icon' => '◈', 'can' => ! $isViewerOnly && $menuUser->hasPermission('permission-requests.view')],
-                                ['label' => 'Shalom Recordar', 'route' => 'admin.shalom-recordar.index', 'icon' => '◫', 'can' => $menuUser->hasPermission('shalom-recordar.view')],
+                                $recordarItem,
                                 ['label' => 'Documentación', 'route' => 'api.docs', 'icon' => '▤', 'can' => true],
                             ],
                             'Administración' => $isViewerOnly ? [] : [
@@ -118,7 +127,7 @@
                             @foreach ($items as $item)
                               @if ($item['can'])
                                 <div class="relative group" x-data="{ active: {{ !empty($item['url']) ? 'false' : (request()->routeIs($item['route']) ? 'true' : 'false') }} }">
-                                    <a href="{{ $item['url'] ?? route($item['route']) }}"
+                                    <a href="{{ $item['url'] ?? route($item['route'], $item['params'] ?? []) }}"
                                        @if(!empty($item['url'])) target="_blank" rel="noopener noreferrer" @endif
                                        :aria-current="active ? 'page' : 'false'"
                                        class="flex items-center gap-3 rounded-lg px-3 py-2 transition-colors duration-200"
@@ -291,7 +300,7 @@
                                 ['label' => 'Tokens', 'route' => 'admin.api-tokens.index', 'icon' => '◇', 'can' => ! $isViewerOnly && $menuUser->hasPermission('api-tokens.view-any')],
                                 ['label' => 'Solicitudes de tokens', 'route' => 'admin.api-token-requests.index', 'icon' => '◇', 'can' => ! $isViewerOnly && $menuUser->hasPermission('api-token-requests.view')],
                                 ['label' => 'Solicitudes de acceso', 'route' => 'admin.permission-requests.index', 'icon' => '◈', 'can' => ! $isViewerOnly && $menuUser->hasPermission('permission-requests.view')],
-                                ['label' => 'Shalom Recordar', 'route' => 'admin.shalom-recordar.index', 'icon' => '◫', 'can' => $menuUser->hasPermission('shalom-recordar.view')],
+                                $recordarItem,
                                 ['label' => 'Documentación', 'route' => 'api.docs', 'icon' => '▤', 'can' => true],
                             ],
                             'Administración' => [
@@ -312,7 +321,7 @@
                         @foreach ($items as $item)
                             @if($item['can'])
                                 <a
-                                    href="{{ $item['url'] ?? route($item['route']) }}"
+                                    href="{{ $item['url'] ?? route($item['route'], $item['params'] ?? []) }}"
                                     @if(!empty($item['url'])) target="_blank" rel="noopener noreferrer" @endif
                                     @if(empty($item['url']) && request()->routeIs($item['route'])) data-sidebar-active="true" aria-current="page" @endif
                                     @class([
