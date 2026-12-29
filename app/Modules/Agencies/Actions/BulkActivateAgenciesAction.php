@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Gate;
 
 final class BulkActivateAgenciesAction
 {
+    /** Estados que se pueden activar en lote; cerradas y trasladadas se editan una a una. */
+    public const ACTIVATABLE = [AgencyStatus::UnderReview, AgencyStatus::Inactive];
+
     /** @param array<int, int> $agencyIds @return array{activated: int, ignored: int, errors: int} */
     public function execute(array $agencyIds): array
     {
@@ -19,7 +22,8 @@ final class BulkActivateAgenciesAction
             $activated = 0;
             foreach ($agencies->chunk(25) as $chunk) {
                 foreach ($chunk as $agency) {
-                    if ($agency->status !== AgencyStatus::UnderReview) {
+                    // Con has_moved el modelo forzaría el estado a Trasladada al guardar.
+                    if ($agency->has_moved || ! in_array($agency->status, self::ACTIVATABLE, true)) {
                         continue;
                     }
                     $agency->status = AgencyStatus::Active;

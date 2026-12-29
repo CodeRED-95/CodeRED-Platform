@@ -61,81 +61,6 @@
         </div>
     </x-ui.card>
 
-    @if (($bulkSummary['selected'] ?? 0) > 0)
-        <x-ui.card class="sticky bottom-4 z-30 border-[color:var(--color-brand)]/40" padding="p-4">
-            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <p class="font-semibold">{{ $bulkSummary['selected'] }} {{ $bulkSummary['selected'] === 1 ? 'agencia seleccionada' : 'agencias seleccionadas' }}</p>
-                    <p class="text-sm text-[color:var(--color-text-secondary)]">Selección limitada a las agencias visibles de esta página y a 100 registros por operación.</p>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    @if ($trashView)
-                        @if ($canBulkRestore)
-                            <x-ui.confirm-dialog
-                                id="bulk-restore-agencies"
-                                title="Restaurar agencias seleccionadas"
-                                :message="'Se restaurarán '.$bulkSummary['selected'].' agencias y volverán al listado principal. Los conflictos de Code, ID externo o slug se omitirán de forma segura.'"
-                                confirm-label="Restaurar agencias"
-                                confirm-action="restoreSelected"
-                                tone="primary"
-                            >
-                                <x-slot:trigger><x-ui.button type="button" wire:click="prepareBulkAction('restore')" variant="primary" loading-target="restoreSelected">Restaurar seleccionadas</x-ui.button></x-slot:trigger>
-                            </x-ui.confirm-dialog>
-                        @endif
-                        @if ($canBulkForceDelete)
-                            <x-ui.confirm-dialog
-                                id="bulk-force-delete-agencies"
-                                title="Eliminar agencias definitivamente"
-                                :message="'Esta acción no se puede deshacer. Se eliminarán permanentemente '.$bulkSummary['selected'].' agencias y sus historiales dependientes. Vista previa: '.implode(', ', $bulkSummary['preview_names']).($bulkSummary['selected'] > count($bulkSummary['preview_names']) ? ' y otras.' : '.')"
-                                confirm-label="Eliminar definitivamente"
-                                confirm-action="forceDeleteSelected"
-                                confirmation-text="ELIMINAR"
-                            >
-                                <x-slot:trigger><x-ui.button type="button" wire:click="prepareBulkAction('force-delete')" variant="danger" loading-target="forceDeleteSelected">Eliminar definitivamente</x-ui.button></x-slot:trigger>
-                            </x-ui.confirm-dialog>
-                        @endif
-                    @else
-                        @if ($canBulkActivate)
-                            <x-ui.confirm-dialog
-                                id="bulk-activate-agencies"
-                                title="Activar agencias seleccionadas"
-                                :message="'Se seleccionaron '.$bulkSummary['selected'].' agencias. '.$bulkSummary['reviewable'].' están En revisión y se activarán; '.($bulkSummary['selected'] - $bulkSummary['reviewable']).' serán ignoradas.'"
-                                confirm-label="Activar agencias"
-                                confirm-action="activateSelected"
-                                tone="primary"
-                            >
-                                <x-slot:trigger><x-ui.button type="button" wire:click="prepareBulkAction('activate')" variant="primary" loading-target="activateSelected">Activar seleccionadas</x-ui.button></x-slot:trigger>
-                            </x-ui.confirm-dialog>
-                            <x-ui.confirm-dialog
-                                id="bulk-deactivate-agencies"
-                                title="Desactivar agencias seleccionadas"
-                                :message="'Se desactivarán '.$bulkSummary['selected'].' agencias. Las que ya estén inactivas se ignorarán sin error.'"
-                                confirm-label="Desactivar agencias"
-                                confirm-action="deactivateSelected"
-                                tone="warning"
-                            >
-                                <x-slot:trigger><x-ui.button type="button" wire:click="prepareBulkAction('deactivate')" variant="warning" loading-target="deactivateSelected">Desactivar seleccionadas</x-ui.button></x-slot:trigger>
-                            </x-ui.confirm-dialog>
-                        @endif
-                        @if ($canBulkDelete)
-                            <x-ui.confirm-dialog
-                                id="bulk-delete-agencies"
-                                title="Enviar agencias a la papelera"
-                                :message="'Se enviarán '.$bulkSummary['selected'].' agencias a la papelera y podrán restaurarse. Vista previa: '.implode(', ', $bulkSummary['preview_names']).($bulkSummary['selected'] > count($bulkSummary['preview_names']) ? ' y otras.' : '.')"
-                                confirm-label="Eliminar agencias"
-                                confirm-action="deleteSelected"
-                            >
-                                <x-slot:trigger><x-ui.button type="button" wire:click="prepareBulkAction('delete')" variant="danger" loading-target="deleteSelected">Eliminar seleccionadas</x-ui.button></x-slot:trigger>
-                            </x-ui.confirm-dialog>
-                        @endif
-                    @endif
-                    <x-ui.button type="button" wire:click="clearSelection" variant="secondary">Limpiar selección</x-ui.button>
-                </div>
-            </div>
-            <x-ui.form-error :message="$errors->first('selectedAgencyIds')" />
-        </x-ui.card>
-    @endif
-
     <div wire:loading.delay wire:target="search,old_name,status,department,province,district,size,category,has_chosen_terrestre,has_chosen_aereo,has_changed_name,source,operationsCenter,moved,withoutCoordinates,withoutPhone,underReview,withTrashed,perPage">
         <x-ui.skeleton variant="table" :rows="5" />
     </div>
@@ -265,6 +190,85 @@
             @endforelse
         </tbody>
     </x-ui.table>
+
+    {{-- Va después de la tabla para que `sticky bottom` la mantenga a la vista al marcar cualquier fila.
+         El sticky va en un contenedor propio: `.glass-panel` fija `position: relative`. --}}
+    @if (($bulkSummary['selected'] ?? 0) > 0)
+        <div class="sticky bottom-4 z-30">
+            <x-ui.card class="border-[color:var(--color-brand)]/40 shadow-2xl" padding="p-4">
+                <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p class="font-semibold">{{ $bulkSummary['selected'] }} {{ $bulkSummary['selected'] === 1 ? 'agencia seleccionada' : 'agencias seleccionadas' }}</p>
+                        <p class="text-sm text-[color:var(--color-text-secondary)]">Selección limitada a las agencias visibles de esta página y a 100 registros por operación.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        @if ($trashView)
+                            @if ($canBulkRestore)
+                                <x-ui.confirm-dialog
+                                    id="bulk-restore-agencies"
+                                    title="Restaurar agencias seleccionadas"
+                                    :message="'Se restaurarán '.$bulkSummary['selected'].' agencias y volverán al listado principal. Los conflictos de Code, ID externo o slug se omitirán de forma segura.'"
+                                    confirm-label="Restaurar agencias"
+                                    confirm-action="restoreSelected"
+                                    tone="primary"
+                                >
+                                    <x-slot:trigger><x-ui.button type="button" wire:click="prepareBulkAction('restore')" variant="primary" loading-target="restoreSelected">Restaurar seleccionadas</x-ui.button></x-slot:trigger>
+                                </x-ui.confirm-dialog>
+                            @endif
+                            @if ($canBulkForceDelete)
+                                <x-ui.confirm-dialog
+                                    id="bulk-force-delete-agencies"
+                                    title="Eliminar agencias definitivamente"
+                                    :message="'Esta acción no se puede deshacer. Se eliminarán permanentemente '.$bulkSummary['selected'].' agencias y sus historiales dependientes. Vista previa: '.implode(', ', $bulkSummary['preview_names']).($bulkSummary['selected'] > count($bulkSummary['preview_names']) ? ' y otras.' : '.')"
+                                    confirm-label="Eliminar definitivamente"
+                                    confirm-action="forceDeleteSelected"
+                                    confirmation-text="ELIMINAR"
+                                >
+                                    <x-slot:trigger><x-ui.button type="button" wire:click="prepareBulkAction('force-delete')" variant="danger" loading-target="forceDeleteSelected">Eliminar definitivamente</x-ui.button></x-slot:trigger>
+                                </x-ui.confirm-dialog>
+                            @endif
+                        @else
+                            @if ($canBulkActivate)
+                                <x-ui.confirm-dialog
+                                    id="bulk-activate-agencies"
+                                    title="Activar agencias seleccionadas"
+                                    :message="'Se seleccionaron '.$bulkSummary['selected'].' agencias. Inactivas o en revisión que se activarán: '.$bulkSummary['activatable'].'. Se ignorarán: '.($bulkSummary['selected'] - $bulkSummary['activatable']).' (ya activas, cerradas temporalmente o trasladadas).'"
+                                    confirm-label="Activar agencias"
+                                    confirm-action="activateSelected"
+                                    tone="primary"
+                                >
+                                    <x-slot:trigger><x-ui.button type="button" wire:click="prepareBulkAction('activate')" variant="primary" loading-target="activateSelected">Activar seleccionadas</x-ui.button></x-slot:trigger>
+                                </x-ui.confirm-dialog>
+                                <x-ui.confirm-dialog
+                                    id="bulk-deactivate-agencies"
+                                    title="Desactivar agencias seleccionadas"
+                                    :message="'Se seleccionaron '.$bulkSummary['selected'].' agencias. Se desactivarán: '.$bulkSummary['deactivatable'].'. Se ignorarán: '.($bulkSummary['selected'] - $bulkSummary['deactivatable']).' (ya inactivas o trasladadas).'"
+                                    confirm-label="Desactivar agencias"
+                                    confirm-action="deactivateSelected"
+                                    tone="warning"
+                                >
+                                    <x-slot:trigger><x-ui.button type="button" wire:click="prepareBulkAction('deactivate')" variant="warning" loading-target="deactivateSelected">Desactivar seleccionadas</x-ui.button></x-slot:trigger>
+                                </x-ui.confirm-dialog>
+                            @endif
+                            @if ($canBulkDelete)
+                                <x-ui.confirm-dialog
+                                    id="bulk-delete-agencies"
+                                    title="Enviar agencias a la papelera"
+                                    :message="'Se enviarán '.$bulkSummary['selected'].' agencias a la papelera y podrán restaurarse. Vista previa: '.implode(', ', $bulkSummary['preview_names']).($bulkSummary['selected'] > count($bulkSummary['preview_names']) ? ' y otras.' : '.')"
+                                    confirm-label="Eliminar agencias"
+                                    confirm-action="deleteSelected"
+                                >
+                                    <x-slot:trigger><x-ui.button type="button" wire:click="prepareBulkAction('delete')" variant="danger" loading-target="deleteSelected">Eliminar seleccionadas</x-ui.button></x-slot:trigger>
+                                </x-ui.confirm-dialog>
+                            @endif
+                        @endif
+                        <x-ui.button type="button" wire:click="clearSelection" variant="secondary">Limpiar selección</x-ui.button>
+                    </div>
+                </div>
+                <x-ui.form-error :message="$errors->first('selectedAgencyIds')" />
+            </x-ui.card>
+        </div>
+    @endif
 
     <x-ui.pagination :paginator="$agencies" scroll-to="#agencies-list" />
 </div>

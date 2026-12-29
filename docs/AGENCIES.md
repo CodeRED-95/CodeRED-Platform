@@ -241,9 +241,10 @@ La búsqueda administrativa reconoce ID externo, Code, agencia y ambos textos Ch
 
 El listado permite seleccionar filas individualmente o todas las agencias de la página visible. Cambiar filtros, orden o página limpia la selección para evitar operar sobre registros ocultos. El límite es 100 agencias por operación.
 
-- **Activar seleccionadas** requiere `agencies.manage_status`; solo cambia `under_review` a `active` y contabiliza el resto como ignorado.
+- **Activar seleccionadas** requiere `agencies.manage_status`; cambia `under_review` e `inactive` a `active` y contabiliza el resto (activas, cerradas temporalmente, trasladadas) como ignorado.
+- **Desactivar seleccionadas** requiere `agencies.manage_status`; cambia a `inactive` todo lo seleccionado salvo las trasladadas.
 - **Eliminar seleccionadas** requiere `agencies.delete`; aplica exclusivamente Soft Delete y conserva los registros en la papelera.
-- Ambas acciones exigen confirmación previa, revalidan IDs y Policies en servidor, usan transacción y procesan chunks de 25.
+- Todas las acciones exigen confirmación previa, revalidan IDs y Policies en servidor, usan transacción y procesan chunks de 25.
 - `AgencyObserver` registra actor, cambios, IP y agente por cada registro afectado. Un error revierte toda la operación.
 
 ## Mapa administrativo
