@@ -60,7 +60,9 @@ class UserShow extends Component
         // El borrado afecta a todo lo del usuario, no a lo que muestre la búsqueda.
         $totalRecords = (int) $installations->sum('records_count');
 
-        return view('livewire.admin.shalom-recordar.user-show', compact('installations', 'records', 'groups', 'totalRecords'))
+        $canManage = Gate::allows('shalom-recordar.manage');
+
+        return view('livewire.admin.shalom-recordar.user-show', compact('installations', 'records', 'groups', 'totalRecords', 'canManage'))
             ->layout('layouts.app', ['pageTitle' => 'Shalom Recordar · '.$this->user->name]);
     }
 

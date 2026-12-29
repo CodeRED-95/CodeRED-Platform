@@ -6,6 +6,14 @@ El formato se basa en [Mantener un Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## [4.34.5] - 2026-12-28
+
+### Seguridad
+
+- En Shalom Recordar, solo quien tiene `shalom-recordar.manage` (el administrador) puede eliminar lotes; antes también podía el dueño de la instalación. Los botones de eliminar y revocar ya no se muestran a quien no puede usarlos. El dueño sigue consultando y exportando lo suyo.
+
+---
+
 ## [4.34.4] - 2026-12-28
 
 ### Corregido

@@ -367,20 +367,45 @@ class RecordarBatchTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_owner_viewer_can_manage_their_own_batches(): void
+    public function test_owner_viewer_can_view_and_export_but_never_delete_or_revoke(): void
     {
         $owner = User::factory()->create();
         $owner->roles()->attach(Role::query()->where('slug', 'viewer')->firstOrFail());
-        $inst = $this->installationFor($owner);
+        $registered = app(ShalomRecordarSyncService::class)->registerInstallation($owner, [
+            'installation_uuid' => (string) Str::uuid(),
+            'extension_version' => '2.9.15',
+        ]);
+        $inst = $registered['installation'];
         $this->record($inst, 'DNI', '12312312', 'batch-A');
+        $key = base64_encode('batch-A');
+        $forbidden = ['Eliminar lote', 'Eliminar sincronizaciones', 'Revocar token', 'Eliminar instalación'];
 
-        Livewire::actingAs($owner)
-            ->test(InstallationShow::class, ['installation' => $inst])
-            ->assertOk()
-            ->call('deleteSyncBatch', base64_encode('batch-A'))
-            ->assertHasNoErrors();
+        $show = fn () => Livewire::actingAs($owner)->test(InstallationShow::class, ['installation' => $inst]);
+        $userShow = fn () => Livewire::actingAs($owner)->test(UserShow::class, ['user' => $owner]);
 
-        $this->assertSame(0, ShalomRecordarRecord::query()->where('installation_id', $inst->id)->count());
+        $show()->assertOk()->assertSee('Ver lote')->assertSee('Exportar Excel')->assertDontSee($forbidden);
+        $userShow()->assertOk()->assertSee('Ver datos')->assertDontSee($forbidden);
+        $show()->call('exportBatch', $key)->assertHasNoErrors()->assertFileDownloaded();
+
+        // Ocultar los botones no basta: el servidor rechaza la llamada directa.
+        $show()->call('deleteSyncBatch', $key)->assertForbidden();
+        $show()->call('deleteInstallationSyncs')->assertForbidden();
+        $show()->call('revokeInstallationToken')->assertForbidden();
+        $show()->call('deleteInstallation')->assertForbidden();
+        $userShow()->call('deleteAllSyncs')->assertForbidden();
+        $userShow()->call('revokeInstallationToken', $inst->id)->assertForbidden();
+
+        $this->assertSame(1, ShalomRecordarRecord::query()->where('installation_id', $inst->id)->count());
+        $this->assertNull($inst->fresh()->syncToken?->revoked_at);
+
+        // La extensión del usuario sigue sincronizando.
+        $sync = app(ShalomRecordarSyncService::class)->syncRecords($owner, $inst, [
+            ['field' => 'DNI', 'value' => '45645645', 'timestamp' => '2026-12-28T20:00:00Z'],
+        ]);
+        $this->assertSame(1, $sync['created']);
+
+        // El administrador sí los ve.
+        Livewire::actingAs($this->admin())->test(InstallationShow::class, ['installation' => $inst])->assertSee($forbidden);
     }
 
     public function test_the_general_records_list_below_batches_is_gone(): void

@@ -5,7 +5,7 @@
         <x-ui.stat-card label="Registros" :value="$totalRecords" tone="info" />
         <x-ui.stat-card label="Instalaciones con sync" :value="$installations->whereNotNull('last_synced_at')->count()" tone="success" description="Revisa el detalle de cada instalación para la fecha exacta." />
     </div>
-    @if ($totalRecords > 0)
+    @if ($canManage && $totalRecords > 0)
         <x-ui.card>
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -31,9 +31,11 @@
                 <td class="px-5 py-4">
                     <div class="flex flex-wrap gap-2">
                         <x-ui.button size="sm" variant="outline" href="{{ route('admin.shalom-recordar.installations.show', $installation) }}">Ver datos</x-ui.button>
-                        <x-ui.confirm-dialog id="revoke-installation-token-{{ $installation->id }}" title="Revocar token de la instalación" message="La instalación dejará de sincronizar hasta que se emita un nuevo token." confirm-label="Revocar token" confirm-action="revokeInstallationToken({{ $installation->id }})">
-                            <x-slot:trigger><x-ui.button size="sm" variant="danger">Revocar token</x-ui.button></x-slot:trigger>
-                        </x-ui.confirm-dialog>
+                        @if ($canManage)
+                            <x-ui.confirm-dialog id="revoke-installation-token-{{ $installation->id }}" title="Revocar token de la instalación" message="La instalación dejará de sincronizar hasta que se emita un nuevo token." confirm-label="Revocar token" confirm-action="revokeInstallationToken({{ $installation->id }})">
+                                <x-slot:trigger><x-ui.button size="sm" variant="danger">Revocar token</x-ui.button></x-slot:trigger>
+                            </x-ui.confirm-dialog>
+                        @endif
                     </div>
                 </td>
             </tr>

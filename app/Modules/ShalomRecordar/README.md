@@ -45,7 +45,7 @@ En las vistas de usuario y de instalación, al buscar un DNI u OS los resultados
 
 ## Administración
 
-En el panel administrativo se pueden gestionar sincronizaciones por lote o por instalación:
+Solo con `shalom-recordar.manage` (administrador) se puede eliminar o revocar; el dueño de una instalación consulta y exporta lo suyo:
 
 - eliminar un lote individual;
 - eliminar todas las sincronizaciones de una instalación;

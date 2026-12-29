@@ -59,7 +59,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <p class="font-medium">Lotes de sincronización</p>
-                    <p class="text-sm text-[color:var(--color-text-secondary)]">Consulta, exporta o elimina cada lote de forma independiente.</p>
+                    <p class="text-sm text-[color:var(--color-text-secondary)]">{{ $canManage ? 'Consulta, exporta o elimina cada lote de forma independiente.' : 'Consulta o exporta cada lote de forma independiente.' }}</p>
                 </div>
                 @if ($batchDays->isNotEmpty())
                     @php
@@ -103,8 +103,10 @@
                                              {{ }} porque la directiva @js NO se compila dentro de los atributos
                                              de un componente y llegaría literal a Livewire, rompiendo el click. --}}
                                         <x-ui.button size="sm" variant="outline" wire:click="viewBatch('{{ $batchKey }}')">Ver lote</x-ui.button>
-                                        @if ($canManage)
+                                        @if ($canExport)
                                             <x-ui.button size="sm" variant="secondary" wire:click="exportBatch('{{ $batchKey }}')">Exportar Excel</x-ui.button>
+                                        @endif
+                                        @if ($canManage)
                                             <x-ui.confirm-dialog
                                                 id="delete-batch-{{ md5((string) $batch->batch_id) }}"
                                                 title="Eliminar lote"

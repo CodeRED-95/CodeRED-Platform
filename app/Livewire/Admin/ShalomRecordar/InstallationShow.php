@@ -61,21 +61,13 @@ class InstallationShow extends Component
         abort_unless($allowed, 403);
     }
 
-    /**
-     * Gestión (eliminar/exportar) permitida a un administrador con
-     * `shalom-recordar.manage` o al propio dueño de la instalación.
-     */
-    private function canManage(): bool
+    /** Exportar un lote: quien gestiona Shalom Recordar o el dueño de la instalación. */
+    private function canExport(): bool
     {
         $user = auth()->user();
 
         return (bool) ($user?->hasPermission('shalom-recordar.manage')
             || ($user?->hasPermission('shalom-recordar.view-own') && $user->id === $this->installation->user_id));
-    }
-
-    private function authorizeManage(): void
-    {
-        abort_unless($this->canManage(), 403);
     }
 
     public function updatedDate(): void
@@ -133,7 +125,7 @@ class InstallationShow extends Component
 
     public function deleteSyncBatch(string $encodedKey, AuditLogger $audit): void
     {
-        $this->authorizeManage();
+        Gate::authorize('shalom-recordar.manage');
 
         $batchKey = $this->decodeKey($encodedKey);
         $deleted = app(ShalomRecordarSyncService::class)->deleteSyncBatch($this->installation, $batchKey, $audit);
@@ -148,7 +140,7 @@ class InstallationShow extends Component
 
     public function exportBatch(string $encodedKey): StreamedResponse
     {
-        $this->authorizeManage();
+        abort_unless($this->canExport(), 403);
 
         $export = app(ShalomRecordarSyncService::class)->exportBatchToXlsx($this->installation, $this->decodeKey($encodedKey));
 
@@ -257,7 +249,9 @@ class InstallationShow extends Component
             'batches' => $batchDays?->getCollection()->flatten(1),
             'records' => $records,
             'groups' => $groups,
-            'canManage' => $this->canManage(),
+            // Eliminar y revocar es solo del administrador; el dueño consulta y exporta lo suyo.
+            'canManage' => Gate::allows('shalom-recordar.manage'),
+            'canExport' => $this->canExport(),
         ])->layout('layouts.app', ['pageTitle' => 'Instalación Shalom Recordar']);
     }
 }
