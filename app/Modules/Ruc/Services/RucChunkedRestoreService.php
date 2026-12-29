@@ -464,7 +464,10 @@ class RucChunkedRestoreService
             return;
         }
 
-        DB::statement('VACUUM ANALYZE '.self::STAGING_TABLE);
+        // PARALLEL 0: en paralelo reserva en /dev/shm hasta maintenance_work_mem
+        // (512 MB), todo el shm_size del contenedor de PostgreSQL, y falla con
+        // "No space left on device" sobre el padrón completo.
+        DB::statement('VACUUM (ANALYZE, PARALLEL 0) '.self::STAGING_TABLE);
     }
 
     /**

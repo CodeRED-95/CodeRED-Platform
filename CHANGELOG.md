@@ -6,11 +6,21 @@ El formato se basa en [Mantener un Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
-## [4.34.1] - 2026-12-28
+## [4.34.3] - 2026-12-28
 
 ### Corregido
 
-- La imagen PHP y la de RUC Tools vuelven a construirse: Alpine retiró `postgresql16-client`, así que `psql`, `pg_dump` y `pg_restore` 16 se copian de la imagen oficial `postgres:16-alpine`.
+- `update.sh` vuelve a reconstruir las imágenes y los assets cuando la actualización modifica el propio script; antes, al reiniciarse, creía que no había cambios.
+- La limpieza final de `ruc_records` y la de cada restauración RUC ya no fallan por falta de memoria compartida: el `VACUUM` se ejecuta en serie.
+- `update.sh` comprueba el agente desde su contenedor y deja de avisar de una caída que no existe cuando el puerto del host es otro.
+
+---
+
+## [4.34.1] - 2026-12-28
+
+### ℹ️ Nota
+
+- Imagen PHP reconstruible tras el retiro de postgresql16-client en Alpine
 
 ---
 

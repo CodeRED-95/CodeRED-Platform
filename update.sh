@@ -376,7 +376,7 @@ verify_n8n_database(){
     fi
 }
 
-changed(){ git diff --name-only HEAD@{1} HEAD 2>/dev/null | grep -Eq "$1"; }
+changed(){ git diff --name-only "$OLD_HEAD" "$NEW_HEAD" 2>/dev/null | grep -Eq "$1"; }
 
 should_rebuild_n8n(){
     if ! docker image inspect codered-n8n:2.31.4 >/dev/null 2>&1; then return 0; fi
@@ -436,6 +436,19 @@ OLD_HEAD="$(git rev-parse HEAD)"
 # La versión se lee de la fuente única de verdad (composer.json > extra.version)
 # ANTES del pull para poder informar del salto exacto al terminar.
 OLD_VERSION="$(read_project_version)"
+# Tras el re-exec (ver más abajo) el árbol ya está actualizado: HEAD y
+# composer.json son los NUEVOS. Sin recuperar el punto de partida, el script
+# creería que no cambió nada y se saltaría la reconstrucción de imágenes, los
+# assets y los permisos. Si quien reinició fue una versión anterior que no
+# exportaba esta variable, el commit previo se toma del reflog.
+if [[ -n "${CODERED_UPDATE_REEXEC:-}" ]]; then
+    OLD_HEAD="$(git rev-parse --verify --quiet "${CODERED_UPDATE_OLD_HEAD:-HEAD@{1\}}^{commit}")" \
+        || die "No se pudo determinar el commit anterior al pull; no es seguro continuar sin saber qué reconstruir."
+    OLD_COMPOSER="$(mktemp)"
+    git show "$OLD_HEAD:composer.json" > "$OLD_COMPOSER"
+    OLD_VERSION="$(CODERED_COMPOSER_JSON="$OLD_COMPOSER" read_project_version)"
+    rm -f "$OLD_COMPOSER"
+fi
 git pull --ff-only || die "git pull falló. Resuelva cambios locales o sincronización remota y reintente."
 NEW_HEAD="$(git rev-parse HEAD)"
 NEW_VERSION="$(read_project_version)"
@@ -448,16 +461,16 @@ ok "Repositorio actualizado: $OLD_HEAD -> $NEW_HEAD"
 # ejecutar algo que nadie escribio. Un `git pull` que toque update.sh obliga
 # entonces a reiniciar el proceso con la version recien traida.
 #
-# CODERED_UPDATE_REEXEC corta la recursion: tras el re-exec el arbol ya esta en
-# NEW_HEAD, de modo que el pull siguiente no vuelve a cambiar nada, pero el
-# guardia hace explicito que solo se reintenta una vez.
+# CODERED_UPDATE_REEXEC corta la recursion: solo se reintenta una vez. El commit
+# de partida viaja con el para que el nuevo proceso sepa que cambio.
 if [[ "$OLD_HEAD" != "$NEW_HEAD" ]] \
     && git diff --name-only "$OLD_HEAD" "$NEW_HEAD" -- update.sh | grep -q .; then
     if [[ -n "${CODERED_UPDATE_REEXEC:-}" ]]; then
-        warn "update.sh cambio de nuevo tras el re-exec; se continua con la version en memoria."
+        info "Despliegue reanudado con la version nueva de update.sh."
     else
         info "update.sh ha cambiado en este pull: reiniciando el despliegue con la version nueva."
         export CODERED_UPDATE_REEXEC=1
+        export CODERED_UPDATE_OLD_HEAD="$OLD_HEAD"
         exec "$0" "$@"
     fi
 fi
@@ -879,10 +892,16 @@ fi
 # VACUUM. Solo VACUUM vacía esa lista. Ver docs-ruc/LIST_PERFORMANCE.md.
 #
 # VACUUM (sin FULL) no bloquea lecturas ni escrituras: la tabla sigue
-# atendiendo consultas mientras se ejecuta. Coste sobre 18M: ~6 s.
+# atendiendo consultas mientras se ejecuta.
+#
+# PARALLEL 0: el VACUUM paralelo reserva en /dev/shm hasta maintenance_work_mem
+# (512 MB), es decir, todo el shm_size del contenedor, y falla con "No space left
+# on device". En serie usa memoria normal. statement_timeout=0 porque el limite
+# global de 300 s esta pensado para consultas, no para mantenimiento.
 if docker compose exec -T postgres psql -U "$(get_env POSTGRES_USER)" -d "$(get_env POSTGRES_DB)" -c "SELECT 1 FROM information_schema.tables WHERE table_name='ruc_records';" | grep -q 1; then
     info "Ejecutando VACUUM ANALYZE sobre ruc_records..."
-    if docker compose exec -T postgres psql -U "$(get_env POSTGRES_USER)" -d "$(get_env POSTGRES_DB)"         -c "VACUUM ANALYZE ruc_records;" >/dev/null 2>&1; then
+    if docker compose exec -T postgres psql -U "$(get_env POSTGRES_USER)" -d "$(get_env POSTGRES_DB)" -v ON_ERROR_STOP=1 \
+        -c "SET statement_timeout = 0;" -c "VACUUM (ANALYZE, PARALLEL 0) ruc_records;" >/dev/null; then
         ok "VACUUM ANALYZE completado (estadísticas y pending list del índice GIN al día)."
     else
         warn "VACUUM ANALYZE falló (no crítico: se repetirá en la próxima restauración)."
@@ -902,7 +921,9 @@ else
 fi
 
 if [[ -n "$(get_env CODERED_AGENT_ENCRYPTION_KEY)" && -n "$(get_env CODERED_AGENT_LOCAL_API_TOKEN)" ]] && docker compose config --services | grep -qx codered-agent; then
-    if curl --fail --silent http://127.0.0.1:5680/healthz >/dev/null; then
+    # Desde dentro del contenedor: el puerto publicado en el host puede cambiar en
+    # docker-compose.override.yml y daba una falsa alarma.
+    if docker compose exec -T codered-agent node -e "fetch('http://127.0.0.1:5680/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
         ok "CodeRED Agent saludable."
     else
         warn "CodeRED Agent no respondió al healthcheck. Últimos logs:"
