@@ -6,6 +6,22 @@ El formato se basa en [Mantener un Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## [4.34.7] - 2026-12-29
+
+### Seguridad
+
+- Laravel pasa de 12.64.0 a 12.78.0 y Livewire de 3.8.2 a 3.8.15, junto con las demás dependencias de PHP que tenían avisos de seguridad. `composer audit` queda sin avisos.
+
+### Cambiado
+
+- Los logs de cada contenedor se limitan a 100 MB, y PostgreSQL deja de anotar la duración de todas las consultas. Las que tardan más de un segundo se siguen registrando.
+
+### Corregido
+
+- `update.sh` instala las dependencias de PHP cuando cambia `composer.lock`; antes el servidor seguía con las anteriores.
+
+---
+
 ## [4.34.6] - 2026-12-28
 
 ### Seguridad
